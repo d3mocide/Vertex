@@ -38,7 +38,7 @@ hiredis==3.4.2
     # via redis
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via -r poller/requirements.txt
 idna==3.20
     # via

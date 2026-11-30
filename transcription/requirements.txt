@@ -3,4 +3,4 @@ asyncpg==0.32.0
 redis[hiredis]==8.2.0
 pydantic-settings==2.16.3
 requests==2.34.2
-litellm==1.110.2
+litellm==1.111.0
