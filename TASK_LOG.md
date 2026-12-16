@@ -5,6 +5,12 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-15 — Correct misheard street names in dispatch transcripts
+
+- [street_corrections.py](poller/street_corrections.py): a street name in a transcript is replaced only when no street of that name and type exists in the gazetteer, a similar one does, it is verified against Nominatim (house number on the address street, or a real intersection with it for cross streets) and it is the only candidate that passes.
+- The radio incident poller checks new transcripts each minute and stores the result in `p25_recordings.transcription_corrected`; the raw `transcription` is never modified. Incident extraction and the radio API read the corrected text; the API also returns `transcription_heard`.
+- Tests in [test_street_corrections.py](poller/tests/test_street_corrections.py).
+
 ## 2026-11-26 — Centralized Desktop Triage Dashboard, Wall Display mode, and Phone Quick-Glance Sheet
 
 - **Shared Map Viewport (`frontend/src/components/mapViewport.tsx`, `frontend/src/components/Map.tsx`, `frontend/src/App.tsx`)**: kept the single mounted MapLibre + Deck.gl instance at the root (no second WebGL context). When on the desktop Dashboard or Wall Display, a transparent layout cutout binds its screen rect via `ResizeObserver` so the live map resizes cleanly into the viewport slot (`m.resize()`) and stays directly interactive; clicking any tracked entity or geo-located incident flies the live map straight to it.

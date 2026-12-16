@@ -21,6 +21,7 @@ from geo_tags import geofences_for_points
 from advisories import distance_km
 from child_process import run_in_child
 from incident_baseline import compute_baseline
+import street_corrections
 from radio_incidents import extract
 from .base import BasePoller
 
@@ -33,8 +34,45 @@ _MAX_PUBLISHED = 150
 # gentle; the first backlog fills in over a few cycles.
 _LIVE_LOOKUPS_PER_CYCLE = 25
 
+# Transcripts checked for misheard street names per minute, newest first, within a time budget.
+_STREET_CHECKS_PER_CYCLE = 120
+_STREET_CHECK_BUDGET_S = 20
+
 _BASELINE_DAYS = 14
 _BASELINE_EVERY = timedelta(minutes=55)
+
+
+async def correct_street_names(pool, geocoder, window_hours: int) -> int:
+    """Check unchecked transcripts for misheard street names; returns how many were corrected.
+
+    A transcript is marked checked whether or not anything changed. If the geocoder fails, the rest are left
+    unchecked for the next cycle.
+    """
+    if not geocoder.enabled or not await pool.fetchval("SELECT EXISTS (SELECT 1 FROM street_names)"):
+        return 0
+    rows = await pool.fetch(
+        "SELECT id, transcription FROM p25_recordings "
+        "WHERE streets_checked_at IS NULL AND transcription IS NOT NULL AND started_at >= $1 "
+        "ORDER BY started_at DESC LIMIT $2",
+        datetime.now(timezone.utc) - timedelta(hours=window_hours), _STREET_CHECKS_PER_CYCLE,
+    )
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _STREET_CHECK_BUDGET_S
+    corrected = 0
+    for row in rows:
+        if loop.time() > deadline:
+            break
+        try:
+            text = await street_corrections.correct(row["transcription"], pool, geocoder)
+        except Exception as exc:
+            logger.warning("[radio_incidents] street-name check paused: %s", exc)
+            break
+        await pool.execute(
+            "UPDATE p25_recordings SET transcription_corrected = $2, streets_checked_at = now() WHERE id = $1",
+            row["id"], text,
+        )
+        corrected += text is not None
+    return corrected
 
 
 async def load_incidents(pool, since: datetime, geocoder=None, live_lookups: int = 0):
@@ -45,7 +83,7 @@ async def load_incidents(pool, since: datetime, geocoder=None, live_lookups: int
     significant incidents first, since the list is ranked).
     """
     rows = await pool.fetch(
-        "SELECT started_at, tgid, tag, transcription FROM p25_recordings "
+        "SELECT started_at, tgid, tag, coalesce(transcription_corrected, transcription) FROM p25_recordings "
         "WHERE started_at >= $1 AND length(coalesce(transcription, '')) >= 20 "
         "ORDER BY started_at",
         since,
@@ -75,6 +113,7 @@ class RadioIncidentPoller(BasePoller):
 
     def __init__(self):
         self._last_hash = ""
+        self._columns_ready = False
         self._gazetteer_task: asyncio.Task | None = None
         self._gazetteer_checked: datetime | None = None
         self._baseline: dict | None = None
@@ -135,6 +174,22 @@ class RadioIncidentPoller(BasePoller):
             self._start_gazetteer_refresh()
         window = settings.radio_incidents_window_hours
         geocoder = Geocoder(await get_bus(), get_pool())
+        try:
+            if not self._columns_ready:
+                # The backend migrates these too; whichever service starts first creates them.
+                await get_pool().execute(
+                    "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription_corrected TEXT, "
+                    "ADD COLUMN IF NOT EXISTS streets_checked_at TIMESTAMPTZ")
+                self._columns_ready = True
+        except Exception as exc:
+            logger.debug("[radio_incidents] p25_recordings not available: %s", exc)
+            return
+        try:
+            fixed = await correct_street_names(get_pool(), geocoder, window)
+            if fixed:
+                logger.info("[radio_incidents] corrected street names in %d transcripts", fixed)
+        except Exception as exc:
+            logger.warning("[radio_incidents] street-name correction failed: %s", exc)
         try:
             incidents, n_calls = await load_incidents(get_pool(), now - timedelta(hours=window),
                                                       geocoder, live_lookups=_LIVE_LOOKUPS_PER_CYCLE)
