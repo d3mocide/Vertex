@@ -21,6 +21,7 @@ from geo_tags import geofences_for_points
 from advisories import distance_km
 from child_process import run_in_child
 from incident_baseline import compute_baseline
+import incident_writeups
 import street_corrections
 from radio_incidents import extract
 from .base import BasePoller
@@ -203,6 +204,11 @@ class RadioIncidentPoller(BasePoller):
         for d in published:
             d["dist_km"] = (round(distance_km(settings.region_lat, settings.region_lon, d["lat"], d["lon"]), 1)
                             if d["lat"] is not None else None)
+        if settings.incident_writeup_model:
+            try:
+                await incident_writeups.attach(await get_bus(), incidents, published)
+            except Exception as exc:
+                logger.warning("[radio_incidents] incident write-ups unavailable: %s", exc)
         body = {
             "window_hours": window,
             "nearby_km": settings.advisory_radius_km,

@@ -303,6 +303,18 @@ function IncidentCard({ incident: i, now, selected, onSelect, expanded = false }
           )}
         </div>
 
+        {i.writeup && (
+          <div className="border-l border-outline-variant pl-2">
+            <div className="label-caps">AI summary</div>
+            <p className="mt-0.5 text-[12px] text-on-surface leading-relaxed">{i.writeup.text}</p>
+            {i.call_count > i.writeup.call_count && (
+              <p className="mt-0.5 text-[11px] italic text-on-surface-variant">
+                <span className="font-mono not-italic">{i.call_count - i.writeup.call_count}</span> newer transmission{i.call_count - i.writeup.call_count === 1 ? '' : 's'} since this was written.
+              </p>
+            )}
+          </div>
+        )}
+
         <details className="group" open={expanded}>
           <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-on-surface-variant hover:text-on-surface list-none flex items-center gap-1">
             <span className="ms text-[14px] group-open:rotate-90 transition-transform" aria-hidden="true">chevron_right</span>
