@@ -161,6 +161,14 @@ class Settings(BaseSettings):
     # Raw JSON merged into the request body, for server-specific knobs, e.g.
     # {"chat_template_kwargs": {"enable_thinking": true}} on vLLM/llama.cpp.
     summary_llm_extra_body: str = ""
+    # Plain-language AI summaries on serious radio incidents. Leave the model blank to disable. The API base defaults
+    # to SUMMARY_LLM_API_BASE (and its key); set both here to use a different server.
+    incident_writeup_model: str = ""
+    incident_writeup_api_base: str = ""
+    incident_writeup_api_key: str = ""
+    # Output token budget, including a reasoning model's thinking.
+    incident_writeup_max_tokens: int = 8000
+    incident_writeup_timeout_s: int = 300
     # Past briefings kept in Redis (newest first) for trend comparison.
     summary_history_len: int = 24
     # Talkgroup tags (comma-separated substrings) that carry EMS-to-hospital patient reports, on top of the built-in
