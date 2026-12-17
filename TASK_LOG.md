@@ -16,6 +16,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 - [street_corrections.py](poller/street_corrections.py): a street name in a transcript is replaced only when no street of that name and type exists in the gazetteer, a similar one does, it is verified against Nominatim (house number on the address street, or a real intersection with it for cross streets) and it is the only candidate that passes.
 - The radio incident poller checks new transcripts each minute and stores the result in `p25_recordings.transcription_corrected`; the raw `transcription` is never modified. Incident extraction and the radio API read the corrected text; the API also returns `transcription_heard`.
 - Tests in [test_street_corrections.py](poller/tests/test_street_corrections.py).
+## 2026-12-16 — Expired weather-radio alerts no longer shown
+
+- The stored weather-radio alert list is only rebuilt while Tocsin answers, so with Tocsin offline it kept warnings that ended days earlier, and they were merged into the weather alerts shown in the UI and fed to the AI briefing.
+- [nwr_alerts.py](poller/nwr_alerts.py) `merge` and `build_areas` now drop alerts past their end time (an alert with no readable end time is kept), and the `/nwr` endpoint in [nwr.py](backend/routers/nwr.py) does the same for its alerts and outlines.
 
 ## 2026-11-26 — Centralized Desktop Triage Dashboard, Wall Display mode, and Phone Quick-Glance Sheet
 
