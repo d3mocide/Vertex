@@ -5,6 +5,11 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-16 — Expired weather-radio alerts no longer shown
+
+- The stored weather-radio alert list is only rebuilt while Tocsin answers, so with Tocsin offline it kept warnings that ended days earlier, and they were merged into the weather alerts shown in the UI and fed to the AI briefing.
+- [nwr_alerts.py](poller/nwr_alerts.py) `merge` and `build_areas` now drop alerts past their end time (an alert with no readable end time is kept), and the `/nwr` endpoint in [nwr.py](backend/routers/nwr.py) does the same for its alerts and outlines.
+
 ## 2026-11-26 — Centralized Desktop Triage Dashboard, Wall Display mode, and Phone Quick-Glance Sheet
 
 - **Shared Map Viewport (`frontend/src/components/mapViewport.tsx`, `frontend/src/components/Map.tsx`, `frontend/src/App.tsx`)**: kept the single mounted MapLibre + Deck.gl instance at the root (no second WebGL context). When on the desktop Dashboard or Wall Display, a transparent layout cutout binds its screen rect via `ResizeObserver` so the live map resizes cleanly into the viewport slot (`m.resize()`) and stays directly interactive; clicking any tracked entity or geo-located incident flies the live map straight to it.

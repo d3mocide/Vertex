@@ -4,6 +4,7 @@ The poller (poller/pollers/tocsin.py) keeps the feeds in Redis; this router only
 exists because the browser cannot reach Tocsin's private address and must never see its API key.
 """
 import json
+from datetime import datetime, timezone
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -15,6 +16,22 @@ from redis_bus import get_redis
 from security import send_pinned_http_request
 
 router = APIRouter(prefix="/nwr", tags=["nwr"])
+
+
+def current(items: list) -> list:
+    """Drop alerts and outlines past their end time. Tocsin's feed is only rebuilt while Tocsin answers, so with it
+    offline the stored list is stale; an item with no readable end time is kept."""
+    now = datetime.now(timezone.utc)
+    kept = []
+    for item in items:
+        try:
+            end = datetime.fromisoformat(str(item.get("expires") or "").replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            kept.append(item)
+            continue
+        if (end if end.tzinfo else end.replace(tzinfo=timezone.utc)) > now:
+            kept.append(item)
+    return kept
 
 
 async def _feed(key: str, default):
@@ -39,8 +56,8 @@ async def nwr_status():
     return {
         "enabled": True,
         **status,
-        "alerts": alerts if isinstance(alerts, list) else [],
-        "areas": areas if isinstance(areas, list) else [],
+        "alerts": current(alerts) if isinstance(alerts, list) else [],
+        "areas": current(areas) if isinstance(areas, list) else [],
         "notices": [n for n in ((await _feed("nwr:broadcast", None)) or {}).get("notices", []) if n.get("active")],
         "stream_url": "/api/v1/nwr/stream" if streams else None,
     }
