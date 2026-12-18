@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-17 — Refresh Material Symbols subset
+
+- Regenerated the bundled icon font and manifest for material-symbols 0.50.0; the subset check and frontend production build pass.
+
 ## 2026-12-17 — Synchronize Python dependency locks
 
 - Regenerated the backend, poller and transcription locks for the grouped dependency updates; the manifest and lock consistency check passes.
