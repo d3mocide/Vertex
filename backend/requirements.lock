@@ -28,7 +28,7 @@ cffi==2.1.1
     # via bcrypt
 click==8.5.0
     # via uvicorn
-fastapi==0.165.0
+fastapi==0.167.0
     # via -r backend/requirements.txt
 geoalchemy2==0.21.0
     # via -r backend/requirements.txt
@@ -44,7 +44,7 @@ httpcore==1.0.9
     # via httpx
 httptools==0.8.0
     # via uvicorn
-httpx==0.28.1
+httpx==0.29.0
     # via -r backend/requirements.txt
 idna==3.20
     # via
@@ -56,11 +56,11 @@ opentelemetry-api==1.45.2
     # via fastapi
 packaging==26.3
     # via geoalchemy2
-passlib==1.9.5
+passlib==1.9.6
     # via -r backend/requirements.txt
 prometheus-client==0.26.0
     # via prometheus-fastapi-instrumentator
-prometheus-fastapi-instrumentator==8.1.0
+prometheus-fastapi-instrumentator==8.1.1
     # via -r backend/requirements.txt
 pycparser==3.0
     # via cffi
@@ -71,7 +71,7 @@ pydantic==2.14.4
     #   pydantic-settings
 pydantic-core==2.50.5
     # via pydantic
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
     # via -r backend/requirements.txt
 pyjwt==2.15.1
     # via -r backend/requirements.txt
@@ -91,7 +91,7 @@ redis==8.2.0
     # via -r backend/requirements.txt
 shapely==2.2.0
     # via -r backend/requirements.txt
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
     # via
     #   -r backend/requirements.txt
     #   geoalchemy2
@@ -118,7 +118,7 @@ typing-inspection==0.4.4
     #   pydantic-settings
 tzdata==2026.6
     # via python-dateutil
-uvicorn==0.54.0
+uvicorn==0.56.0
     # via -r backend/requirements.txt
 uvloop==0.22.1
     # via uvicorn

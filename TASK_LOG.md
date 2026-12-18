@@ -9,6 +9,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 - Regenerated the bundled icon font and manifest for material-symbols 0.50.0; the subset check and frontend production build pass.
 
+## 2026-12-17 — Synchronize Python dependency locks
+
+- Regenerated the backend, poller and transcription locks for the grouped dependency updates; the manifest and lock consistency check passes.
+
 ## 2026-12-16 — Clear the frontend npm audit findings
 
 - `glob` pin in `frontend/package.json` overrides 14.0.2 → 14.0.6 (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g); lockfile only: minimatch 11.0.8 → 11.0.13, semver 6.3.1 → 6.3.2, terser 5.51.2 → 5.51.4. All transitive build-time packages, patch-level, same major versions.
