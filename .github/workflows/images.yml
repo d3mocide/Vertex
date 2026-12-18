@@ -5,38 +5,47 @@ name: Images
 # (the radio service runs the poller image). Each platform builds natively on its own runner, then one
 # multi-platform tag is assembled from the two digests, and the result is scanned with Trivy.
 #
-# Tags: sha-<short commit> on every build, latest for main, and <version>/<major>.<minor> for v* tags.
-# Main only publishes after the Tests workflow passed for that exact commit. Production pins a sha- tag
+# Tags: sha-<short commit>, latest, and <version>/<major>.<minor> on a tested release tag.
+# Release commits must have passed the Tests workflow on main. Production pins a sha- tag
 # (VERTEX_IMAGE_TAG in .env), so what runs is always a known commit; the image's
 # org.opencontainers.image.revision label records it too.
 
 on:
-  workflow_run:
-    workflows: [Tests]
-    types: [completed]
-    branches: [main]
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: images-${{ github.event.workflow_run.head_sha || github.ref }}
+  group: images-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  # The commit being published: the tested commit for workflow_run (github.sha is main's head there), else the ref.
-  SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  SOURCE_SHA: ${{ github.sha }}
 
 jobs:
+  verify-release:
+    name: Verify release commit
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require a semantic version and passing main tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a vMAJOR.MINOR.PATCH tag" >&2; exit 1; }
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$RELEASE_SHA&event=push&status=success&per_page=100" \
+            --jq '.workflow_runs[] | select(.head_branch == "main" and .conclusion == "success") | .head_sha' \
+            | grep -Fxq "$RELEASE_SHA" || { echo "No successful main push test run for release commit" >&2; exit 1; }
+
   build:
     name: Build ${{ matrix.service }} (${{ matrix.arch }})
-    # Tests must have passed on a push to main; tag pushes and manual runs build directly.
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    needs: verify-release
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -139,7 +148,7 @@ jobs:
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=sha-${{ env.SHORT_SHA }}
-            type=raw,value=latest,enable=${{ github.event_name == 'workflow_run' || github.ref == 'refs/heads/main' }}
+            type=raw,value=latest
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 

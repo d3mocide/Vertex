@@ -97,7 +97,7 @@ Check that:
 
 ## Prebuilt Images and Updates
 
-Every commit to `main` that passes the tests is published to GitHub Container Registry for `linux/amd64` and `linux/arm64` (Raspberry Pi 5):
+Images are published to GitHub Container Registry for `linux/amd64` and `linux/arm64` (Raspberry Pi 5) only when a `vMAJOR.MINOR.PATCH` tag is pushed for a commit that passed the main-branch tests. Ordinary pushes to `main` do not publish images:
 
 | Image | Used by |
 |-------|---------|
@@ -106,14 +106,15 @@ Every commit to `main` that passes the tests is published to GitHub Container Re
 | `ghcr.io/d3mocide/vertex-frontend` | `frontend` |
 | `ghcr.io/d3mocide/vertex-transcription` | `transcription` |
 
-Each image is tagged `sha-<commit>` (for example `sha-1a2b3c4`), and also `latest` for `main` and `<version>` for releases. The commit is recorded in the image as well: `docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' <image>`. The images are scanned with Trivy, and the findings appear under the repository's Security tab.
+Each image is tagged `sha-<commit>` (for example `sha-1a2b3c4`), as well as `<version>`, `<major>.<minor>` and `latest` for releases. The floating tags move when a release is published; pin the full version or SHA for reproducible deployments. The commit is recorded in the image as well: `docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' <image>`. The images are scanned with Trivy, and the findings appear under the repository's Security tab.
 
 To run prebuilt images, keep the repository checked out (compose files, `config/`, `db/` init scripts) at the same commit as the images, and pin that commit in `.env`:
 
 ```bash
-git pull                                   # compose and config at the new commit
-echo "VERTEX_IMAGE_TAG=sha-$(git rev-parse HEAD | cut -c1-7)" >> .env   # or edit the existing line
-docker compose pull                        # fetch that commit's images
+git fetch --tags
+git checkout v0.7.0                        # use the chosen release tag
+# Set VERTEX_IMAGE_TAG=0.7.0 in .env.
+docker compose pull                        # fetch that release's images
 docker compose up -d                       # recreate only what changed
 ```
 
