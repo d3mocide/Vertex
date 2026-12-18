@@ -327,7 +327,8 @@ async def list_recordings(
             "ended_at":        r.ended_at.isoformat() if r.ended_at else None,
             "duration_s":      r.duration_s,
             "file_size_bytes": r.file_size_bytes,
-            "transcription":   r.transcription,
+            "transcription":   r.transcription_corrected or r.transcription,
+            "transcription_heard": r.transcription if r.transcription_corrected else None,
         }
         for r in recordings
     ]
@@ -359,7 +360,9 @@ async def search_transcripts(
 
     if q:
         q_lower = q.lower()
-        recordings = [r for r in recordings if r.transcription and q_lower in r.transcription.lower()]
+        # Match what was heard as well as the corrected street names.
+        recordings = [r for r in recordings
+                      if q_lower in f"{r.transcription or ''}\n{r.transcription_corrected or ''}".lower()]
 
     return [
         {
@@ -368,7 +371,8 @@ async def search_transcripts(
             "tag":           r.tag,
             "started_at":    r.started_at.isoformat(),
             "duration_s":    r.duration_s,
-            "transcription": r.transcription,
+            "transcription": r.transcription_corrected or r.transcription,
+            "transcription_heard": r.transcription if r.transcription_corrected else None,
         }
         for r in recordings
     ]

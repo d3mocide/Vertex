@@ -140,9 +140,18 @@ def recent_spoken(transcripts: list[dict], limit: int = 8) -> list[dict]:
     return out
 
 
-def merge(cap_alerts: list[dict], nwr: list[dict]) -> list[dict]:
+def is_expired(alert: dict, now: datetime | None = None) -> bool:
+    """Past its end time. An alert with no readable end time is not treated as expired."""
+    end = _parse_time(alert.get("expires"))
+    return end is not None and end <= (now or datetime.now(timezone.utc))
+
+
+def merge(cap_alerts: list[dict], nwr: list[dict], now: datetime | None = None) -> list[dict]:
     """CAP alerts first; an NWR alert whose event CAP already lists marks that CAP alert as RF-heard instead of
-    appearing twice. Tests are kept but sort last."""
+    appearing twice. Tests are kept but sort last. Expired NWR alerts are dropped here as well as when they are
+    mapped: the stored list is only rebuilt while Tocsin answers, so with Tocsin offline it keeps whatever it last
+    held, long past its end time."""
+    nwr = [n for n in nwr if not is_expired(n, now)]
     merged = [dict(a) for a in cap_alerts if a.get("source") != "nwr"]
     by_event = {str(a.get("event", "")).lower(): a for a in merged}
     extra = []
@@ -174,11 +183,11 @@ def _wants_outline(alert: dict) -> bool:
     return alert.get("nwr_state") in _OUTLINE_STATES and not alert.get("test")
 
 
-def build_areas(alerts: list[dict], geometries: dict[str, dict | None]) -> list[dict]:
+def build_areas(alerts: list[dict], geometries: dict[str, dict | None], now: datetime | None = None) -> list[dict]:
     """One outline per (alert, county) with a known shape: what the map draws for RF-first alerts."""
     out = []
     for a in alerts:
-        if not _wants_outline(a):
+        if not _wants_outline(a) or is_expired(a, now):
             continue
         for ugc in a.get("nwr_counties", []):
             geometry = geometries.get(ugc)
