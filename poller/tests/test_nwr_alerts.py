@@ -76,7 +76,7 @@ def test_relevance_with_only_forecast_zones_keeps_everything():
 def test_merge_marks_cap_twin_instead_of_duplicating():
     cap = [{"event": "Tornado Warning", "headline": "NWS Portland issues...", "severity": "Extreme"}]
     nwr = [normalize(_alert(), NOW)]
-    out = merge(cap, nwr)
+    out = merge(cap, nwr, NOW)
     assert len(out) == 1 and out[0]["rf_heard"] is True
 
 
@@ -85,7 +85,7 @@ def test_merge_orders_new_before_old_and_tests_last_and_drops_stale_nwr():
     new = normalize(_alert(name="Severe Thunderstorm Warning", minutes_ago=1), NOW)
     test = normalize(_alert(code="RWT", name="Required Weekly Test", tier="C", minutes_ago=0, purge=15), NOW)
     stale_in_cap = [{"event": "Old", "source": "nwr"}, {"event": "Heat Advisory"}]
-    out = merge(stale_in_cap, [test, old, new])
+    out = merge(stale_in_cap, [test, old, new], NOW)
     assert [a["event"] for a in out] == ["Heat Advisory", "Severe Thunderstorm Warning", "Flood Watch", "Required Weekly Test"]
 
 
@@ -101,7 +101,7 @@ def test_outlines_only_for_rf_first_alerts_and_never_tests():
 
 def test_build_areas_pairs_alert_and_county_shape_and_skips_unknown_shapes():
     rf = normalize(_alert(fips=("041067", "041051")), NOW)
-    areas = build_areas([rf], {"ORC067": SQUARE, "ORC051": None})
+    areas = build_areas([rf], {"ORC067": SQUARE, "ORC051": None}, NOW)
     assert [a["ugc"] for a in areas] == ["ORC067"]
     assert areas[0]["event"] == "Tornado Warning" and areas[0]["severity"] == "Severe"
     assert areas[0]["geometry"] == SQUARE and areas[0]["alert_id"] == "abc"
@@ -201,4 +201,18 @@ def test_merge_puts_the_lead_on_the_cap_twin_too():
     rf = normalize(_alert(), NOW)
     rf["nwr_lead_s"] = 75
     cap = [{"event": "Tornado Warning", "headline": "x", "severity": "Extreme"}]
-    assert merge(cap, [rf])[0]["nwr_lead_s"] == 75
+    assert merge(cap, [rf], NOW)[0]["nwr_lead_s"] == 75
+
+
+def test_expired_weather_radio_alerts_are_dropped_even_if_the_stored_list_is_stale():
+    # Tocsin offline: the stored list still holds a warning that ended days ago.
+    ended = {"event": "Winter Storm Warning", "expires": (NOW - timedelta(days=5)).isoformat(), "source": "nwr"}
+    live = {"event": "Flood Watch", "expires": (NOW + timedelta(hours=2)).isoformat(), "source": "nwr"}
+    unknown_end = {"event": "Dense Fog Advisory", "expires": "", "source": "nwr"}
+    assert [a["event"] for a in merge([], [ended, live, unknown_end], NOW)] == ["Flood Watch", "Dense Fog Advisory"]
+
+
+def test_expired_alerts_get_no_map_outline():
+    ended = {**normalize(_alert(), NOW), "nwr_state": "RF_ONLY", "nwr_counties": ["ORC067"],
+             "expires": (NOW - timedelta(hours=1)).isoformat()}
+    assert build_areas([ended], {"ORC067": SQUARE}, NOW) == []

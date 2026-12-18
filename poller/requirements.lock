@@ -23,7 +23,9 @@ cffi==2.1.1
 cryptography==50.0.2
     # via -r poller/requirements.txt
 dbus-fast==5.0.22
-    # via bleak
+    # via
+    #   bleak
+    #   meshcore
 feedparser==6.0.14
     # via -r poller/requirements.txt
 feedparser-sgmllib==2.1.0
@@ -38,13 +40,13 @@ hiredis==3.4.2
     # via redis
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via -r poller/requirements.txt
 idna==3.20
     # via
     #   anyio
     #   httpx
-meshcore==2.3.19
+meshcore==2.3.24
     # via -r poller/requirements.txt
 numpy==2.5.3
     # via pymodes
@@ -62,7 +64,7 @@ pydantic==2.13.5
     # via pydantic-settings
 pydantic-core==2.46.5
     # via pydantic
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
     # via -r poller/requirements.txt
 pymodes==2.22.0
     # via -r poller/requirements.txt
@@ -82,7 +84,7 @@ redis==8.2.0
     # via -r poller/requirements.txt
 sgp4==2.27
     # via -r poller/requirements.txt
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
     # via -r poller/requirements.txt
 typing-extensions==4.16.0
     # via

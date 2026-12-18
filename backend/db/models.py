@@ -291,6 +291,9 @@ class P25Recording(Base):
     duration_s: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     file_size_bytes: Mapped[Optional[int]] = mapped_column(nullable=True)
     transcription: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # The transcript with misheard street names replaced (poller/street_corrections.py); null when nothing changed.
+    transcription_corrected: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    streets_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class EmsSyndromeHourly(Base):
