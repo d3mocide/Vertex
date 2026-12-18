@@ -95,6 +95,8 @@ export interface RadioIncident {
   nature?: string | null       // "Commercial fire" when dispatch says so
   unit_summary?: string | null // "2 engines, a heavy rescue, an ambulance"
   markers?: string[]           // "Entrapment", "Evacuation", "More resources requested", …
+  // AI summary of the transmissions (poller incident_writeups.py); call_count is how many it was written from
+  writeup?: { text: string; call_count: number } | null
 }
 
 /** Dispatch volume of the last 24 h against the same hours on earlier days (poller incident_baseline.py). */
