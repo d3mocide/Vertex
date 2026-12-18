@@ -15,6 +15,8 @@
 
 ---
 
+For release history and pending changes, see the [changelog](CHANGELOG.md).
+
 ## // 00 · BRIEF
 
 Vertex fuses aircraft, vessels, traffic, weather, emergency alerts, trunked radio, mesh networks, and community feeds into a single map-centric dashboard that runs on hardware you control. Onyx surfaces, amber-gold signal accents, and a desaturated tactical map keep the focus where it belongs: on the data.

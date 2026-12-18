@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import httpx
 
 from bus import set_feed, get_bus
+from config import settings
 from sanitize import sanitize_payload
 from .base import BasePoller
 from redaction import redact_url
@@ -148,7 +149,7 @@ class P25Poller(BasePoller):
 
         # Priority-weighted scan enforcement: if the active TGID has exceeded
         # its time budget, send OP25 a skip command to advance the scanner.
-        if tgid and is_call and self._call_start_ts > 0:
+        if settings.p25_scanner_control_enabled and tgid and is_call and self._call_start_ts > 0:
             priority = self._priorities.get(tgid, 3)
             max_secs = _MAX_SCAN_SECONDS.get(priority, 60)
             elapsed = time.monotonic() - self._call_start_ts
@@ -157,7 +158,7 @@ class P25Poller(BasePoller):
                 self._call_start_ts = time.monotonic()  # reset timer after skip attempt
 
     async def _send_skip(self):
-        if not self._op25_url:
+        if not settings.p25_scanner_control_enabled or not self._op25_url:
             return
         try:
             async with httpx.AsyncClient(timeout=3) as client:

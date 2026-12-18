@@ -122,7 +122,7 @@ To roll back, set `VERTEX_IMAGE_TAG` to the earlier commit (and `git checkout` i
 
 Building from source still works exactly as before (`docker compose build` or `up -d --build`), and a local build takes the same image name, so a later `pull` replaces it. One difference: when no image exists locally yet, a plain `docker compose up -d` pulls the published one instead of building, so use `--build` when you want your own changes.
 
-The frontend's `VITE_*` settings are read when its container starts, so the published frontend image honours your `.env` without a rebuild.
+The frontend's `VITE_*` settings are read when its container starts, so the published frontend image honours your `.env` without a rebuild. Production runs application and bundled regional provider code from the published images. Use `docker-compose.dev.yml` to mount local backend, poller and region files while developing.
 
 ### Remote inspection and deploys (optional)
 

@@ -40,3 +40,25 @@ def test_factory_skips_disabled_and_empty_contract_providers():
             'odot-tripcheck': {'reason': 'not_configured', 'contracts': ['traffic.cameras']},
             'oregon-odin': {'reason': None, 'contracts': []}}
     assert [p.name for p in providers.build_pollers(plan)] == ['wsdot']
+
+
+@pytest.mark.asyncio
+async def test_startup_finds_explicit_extra_pack(monkeypatch, tmp_path):
+    import yaml
+
+    root = Path(__file__).resolve().parents[2] / 'regions'
+    manifest = yaml.safe_load((root / 'washington' / 'pack.yml').read_text())
+    manifest['id'] = 'wa-extra'
+    extra = tmp_path / 'wa-extra'
+    extra.mkdir()
+    (extra / 'pack.yml').write_text(yaml.safe_dump(manifest))
+    monkeypatch.setenv('REGION_PACKS_DIR', str(root))
+    monkeypatch.setenv('REGION_EXTRA_PACKS_DIR', str(tmp_path))
+    monkeypatch.setattr(providers, 'env_locked', lambda settings: True)
+    pool = SimpleNamespace(fetchrow=AsyncMock(return_value={'value': {'packs': ['wa-extra']}}))
+    settings = SimpleNamespace(odot_api_key='', wsdot_api_key='fixture-key', bbox_min_lat=45,
+        bbox_max_lat=46.1, bbox_min_lon=-123.2, bbox_max_lon=-122)
+    plan, errors, selected = await providers.resolve_startup(pool, settings)
+    assert selected == {'packs': ['wa-extra']}
+    assert errors == {}
+    assert 'wsdot-travel' in plan

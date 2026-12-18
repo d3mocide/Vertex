@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import ipaddress
+import logging
 import re
 import sys
 from pathlib import Path
@@ -376,9 +377,8 @@ def validate(manifest: dict, dirname: str, known_contracts: set[str]) -> dict:
     }
 
 
-def discover(packs_dir: str | os.PathLike, known_contracts: set[str]) -> list[dict]:
-    """Every pack under packs_dir. Invalid packs are returned with valid=False and a reason so the
-    operator can see why; they are never selectable and never crash the app."""
+def _discover_dir(packs_dir: str | os.PathLike, known_contracts: set[str]) -> list[dict]:
+    """Load a single pack directory, including validation errors."""
     root = Path(packs_dir)
     out: list[dict] = []
     if not root.is_dir():
@@ -393,6 +393,21 @@ def discover(packs_dir: str | os.PathLike, known_contracts: set[str]) -> list[di
             out.append({**pack, "valid": True, "error": None})
         except (PackError, yaml.YAMLError) as exc:
             out.append({"id": d.name, "name": d.name, "valid": False, "error": str(exc).splitlines()[0]})
+    return out
+
+
+def discover(packs_dir: str | os.PathLike, known_contracts: set[str],
+             extra_packs_dir: str | os.PathLike | None = None) -> list[dict]:
+    """Discover bundled packs and optional extra packs, without shadowing bundled IDs."""
+    out = _discover_dir(packs_dir, known_contracts)
+    ids = {pack["id"] for pack in out}
+    if extra_packs_dir:
+        for pack in _discover_dir(extra_packs_dir, known_contracts):
+            if pack["id"] in ids:
+                logging.getLogger(__name__).warning("Ignoring extra region pack %s: ID already installed", pack["id"])
+                continue
+            ids.add(pack["id"])
+            out.append(pack)
     return out
 
 

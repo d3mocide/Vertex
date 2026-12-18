@@ -254,7 +254,7 @@ Use the `/pre-commit-check` skill to run all three automatically.
 
 ### After Completing Any Task
 
-Update `TASK_LOG.md` using the `/update-task-log` skill or by appending an entry manually.
+Update `TASK_LOG.md` using the `/update-task-log` skill or by appending an entry manually. For every pull request, update `CHANGELOG.md`: add an appropriate Unreleased entry, or move shipped entries into a version section for a release-preparation PR. Include upgrade notes where relevant; the release procedure is in `CONTRIBUTING.md`.
 
 ---
 

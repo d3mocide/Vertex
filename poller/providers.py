@@ -18,7 +18,8 @@ async def resolve_startup(pool, settings):
         choice = json.loads(choice)
     stored = None if env_locked(settings) else await _read_stored(pool)
     ids = choice["packs"] if choice is not None else selected_ids(stored or {})
-    installed = await asyncio.to_thread(discover, os.environ.get("REGION_PACKS_DIR", "/regions"), CONTRACT_IDS)
+    installed = await asyncio.to_thread(discover, os.environ.get("REGION_PACKS_DIR", "/regions"), CONTRACT_IDS,
+                                        os.environ.get("REGION_EXTRA_PACKS_DIR"))
     valid = {p["id"]: p for p in installed if p.get("valid")}
     bbox = {k: getattr(settings, "bbox_" + k) for k in ("min_lat", "max_lat", "min_lon", "max_lon")}
     plan, errors = provider_plan(ids, valid, settings, bbox)

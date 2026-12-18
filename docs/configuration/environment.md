@@ -44,6 +44,8 @@ environment and compares `docker compose config`; run it before trusting a rewri
 
 ## Region and Bounding Box
 
+`REGION_EXTRA_PACKS_DIR` optionally names an additional, read-only directory of custom pack manifests inside both backend and poller containers. Bundled pack IDs take precedence; see the [region pack authoring guide](../architecture/region-pack-authoring.md#bundled-and-extra-packs).
+
 These settings control map centering and feed relevance.
 
 | Variable | Purpose |

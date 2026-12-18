@@ -40,6 +40,8 @@ npm-debug.log*
 # Misc
 *.local
 config/sources.yml
+extra-region-packs/
+compose.extra-packs.local.yml
 
 # Claude Code agent worktrees (temporary, auto-created by parallel agents)
 .claude/worktrees/

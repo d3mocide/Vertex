@@ -13,7 +13,7 @@ def packs_dir() -> str:
 
 def installed() -> list[dict]:
     """Every pack found (valid or not). Manifests are tiny, so they are read on demand."""
-    return packs.discover(packs_dir(), {c.id for c in CONTRACTS})
+    return packs.discover(packs_dir(), {c.id for c in CONTRACTS}, os.environ.get("REGION_EXTRA_PACKS_DIR"))
 
 
 def valid_by_id() -> dict[str, dict]:

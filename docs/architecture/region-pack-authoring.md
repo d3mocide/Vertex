@@ -4,6 +4,24 @@ A **region pack** tells Vertex what local data exists for an area: which agencie
 
 A pack is a directory with one `pack.yml` and, optionally, a README. Nothing in a pack is ever executed: the manifest is validated data, and reviewed code in the repo reads it.
 
+## Bundled and extra packs
+
+The backend and poller images include the reviewed packs from `regions/`. A release contains the packs that were in its source commit; selecting one does not require a host checkout. The development Compose override mounts `regions/` so changes to repository packs can be tested locally.
+
+To try an additional manifest without replacing the bundled packs, put it in `extra-region-packs/<pack-id>/pack.yml`, set `REGION_EXTRA_PACKS_DIR=/extra-regions` in `.env`, and create `compose.extra-packs.local.yml`:
+
+```yaml
+services:
+  backend:
+    volumes:
+      - ./extra-region-packs:/extra-regions:ro
+  poller:
+    volumes:
+      - ./extra-region-packs:/extra-regions:ro
+```
+
+Start with `docker compose -f docker-compose.yml -f compose.extra-packs.local.yml up -d` (add the development override as well when needed). Restart the backend and poller after editing an extra pack. Both services need the same directory. The extra directory contains manifests only; it cannot replace or execute the reviewed provider code. Existing bundled IDs take precedence: a duplicate extra ID is ignored and logged. Do not put credentials in a manifest; use the documented environment variables. The example directory and override are gitignored.
+
 ## 1. Start from the template
 
 ```bash

@@ -124,6 +124,23 @@ def test_discovery_lists_valid_and_invalid_packs_and_skips_underscore_dirs(tmp_p
     assert found["nomanifest"]["error"] == "missing pack.yml"
 
 
+def test_extra_packs_are_added_without_shadowing_bundled_packs(tmp_path, caplog):
+    bundled = tmp_path / "bundled"
+    extra = tmp_path / "extra"
+    bundled.mkdir()
+    extra.mkdir()
+    _write(bundled, "denver", yaml.safe_dump(GOOD))
+    _write(extra, "denver", yaml.safe_dump(_pack(name="Replacement")))
+    _write(extra, "boulder", yaml.safe_dump(_pack(id="boulder", name="Boulder")))
+    _write(extra, "broken", "schema: 1\nid: broken\n")
+    found = {p["id"]: p for p in packs.discover(bundled, CONTRACT_IDS, extra)}
+    assert set(found) == {"denver", "boulder", "broken"}
+    assert found["denver"]["name"] == "Denver Metro"
+    assert found["boulder"]["valid"] is True
+    assert found["broken"]["valid"] is False
+    assert "ID already installed" in caplog.text
+
+
 def test_bad_yaml_is_reported_not_raised(tmp_path):
     _write(tmp_path, "denver", "id: [unclosed")
     (p,) = packs.discover(tmp_path, CONTRACT_IDS)

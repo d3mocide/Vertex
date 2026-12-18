@@ -334,6 +334,9 @@ class Settings(BaseSettings):
     trimet_poll_interval: int = 15
     soundtransit_api_key: str = ""
 
+    # Allow priority enforcement to send OP25 skip commands. Disable on observing-only installations.
+    p25_scanner_control_enabled: bool = True
+
     # P25 audio archiving — records per-call audio segments from the Icecast stream.
     # Requires an enabled RadioStream in the DB. Disabled by default.
     p25_audio_enabled: bool = False

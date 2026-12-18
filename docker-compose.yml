@@ -115,6 +115,8 @@ services:
     image: ${VERTEX_IMAGE_REGISTRY:-ghcr.io/d3mocide}/vertex-backend:${VERTEX_IMAGE_TAG:-latest}
     build:
       context: ./backend
+      additional_contexts:
+        regions: ./regions
     restart: unless-stopped
     # Public resolvers: the host's DHCP-provided DNS was unreadable at container start once, leaving
     # these containers with no external name resolution (AIS/OpenSky/etc. all failed). Service names
@@ -152,9 +154,7 @@ services:
     networks:
       - internal
     volumes:
-      - ./backend:/app:ro
       - ./config:/config  # read-write: write-back API persists UI changes to sources.yml
-      - ./regions:/regions:ro  # region packs offered by the setup wizard
       - p25_audio:/data/audio
 
   poller:
@@ -167,6 +167,8 @@ services:
     image: ${VERTEX_IMAGE_REGISTRY:-ghcr.io/d3mocide}/vertex-poller:${VERTEX_IMAGE_TAG:-latest}
     build:
       context: ./poller
+      additional_contexts:
+        regions: ./regions
       args:
         AIRCRAFT_DB_URL: ${AIRCRAFT_DB_URL:-https://raw.githubusercontent.com/wiedehopf/tar1090-db/655afe27950658a4124d15d75766538b1ae9ea3b/aircraft.csv.gz}
         AIRPORTS_DB_URL: ${AIRPORTS_DB_URL:-https://raw.githubusercontent.com/davidmegginson/ourairports-data/f31ef57d6e9b67764b3c2ec2336a10bcaa4e28b6/airports.csv}
@@ -211,8 +213,6 @@ services:
     networks:
       - internal
     volumes:
-      - ./poller:/app:ro
-      - ./regions:/regions:ro  # reviewed provider registry and installed packs
       - ./config:/config:ro  # read-only: config watcher detects changes via mtime
       - p25_audio:/data/audio
       - poller_cache:/data/cache       # METAR / flight-route caches (root fs is read-only)
@@ -229,6 +229,8 @@ services:
     image: ${VERTEX_IMAGE_REGISTRY:-ghcr.io/d3mocide}/vertex-poller:${VERTEX_IMAGE_TAG:-latest}
     build:
       context: ./poller
+      additional_contexts:
+        regions: ./regions
       args:
         AIRCRAFT_DB_URL: ${AIRCRAFT_DB_URL:-https://raw.githubusercontent.com/wiedehopf/tar1090-db/655afe27950658a4124d15d75766538b1ae9ea3b/aircraft.csv.gz}
         AIRPORTS_DB_URL: ${AIRPORTS_DB_URL:-https://raw.githubusercontent.com/davidmegginson/ourairports-data/f31ef57d6e9b67764b3c2ec2336a10bcaa4e28b6/airports.csv}
@@ -260,7 +262,6 @@ services:
     networks:
       - internal
     volumes:
-      - ./poller:/app:ro
       - p25_audio:/data/audio
 
   frontend:

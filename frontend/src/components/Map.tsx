@@ -102,19 +102,80 @@ export async function ensureKnownStyleImages(map: maplibregl.Map) {
   }
 }
 
+interface CameraView {
+  center:  [number, number]
+  zoom:    number
+  bearing: number
+  pitch:   number
+}
+
+/** How long to let the GPU settle after a lost context before rebuilding, growing on repeated losses. */
+const CONTEXT_RECOVERY_BASE_MS = 1_000
+const CONTEXT_RECOVERY_MAX_MS  = 60_000
+/** A map that has stayed up this long resets the backoff. */
+const CONTEXT_STABLE_MS        = 10 * 60_000
+
+/**
+ * The browser can drop a page's WebGL context at any time: a GPU driver reset, display sleep/wake, memory pressure, or
+ * simply a tab left running for days. Neither MapLibre nor deck.gl's overlay fully recovers from that, and the map
+ * goes blank (white) while the rest of the dashboard keeps updating. This wrapper rebuilds the whole map instance when
+ * either canvas loses its context, keeping the camera where the operator left it.
+ */
 export function Map() {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [map, setMap] = useState<maplibregl.Map | null>(null)
   useWebSocket()
   const regions = useRegions()
+  const [generation, setGeneration] = useState(0)
+  const viewRef     = useRef<CameraView | null>(null)
+  const lossesRef   = useRef(0)
+  const timerRef    = useRef(0)
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), [])
+
+  const onContextLost = useCallback((view: CameraView | null, upMs: number) => {
+    if (view) viewRef.current = view
+    if (timerRef.current) return
+    if (upMs > CONTEXT_STABLE_MS) lossesRef.current = 0
+    const delay = Math.min(CONTEXT_RECOVERY_BASE_MS * 2 ** lossesRef.current, CONTEXT_RECOVERY_MAX_MS)
+    lossesRef.current += 1
+    console.warn(`[map] WebGL context lost; rebuilding the map in ${delay} ms`)
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = 0
+      setGeneration((g) => g + 1)
+    }, delay)
+  }, [])
+
+  return (
+    <MapInstance
+      key={generation}
+      regions={regions}
+      initialView={viewRef.current}
+      onContextLost={onContextLost}
+    />
+  )
+}
+
+interface MapInstanceProps {
+  regions:       ReturnType<typeof useRegions>
+  initialView:   CameraView | null
+  onContextLost: (view: CameraView | null, upMs: number) => void
+}
+
+function MapInstance({ regions, initialView, onContextLost }: MapInstanceProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<maplibregl.Map | null>(null)
+  const [lost, setLost] = useState(false)
 
   useEffect(() => {
     if (!containerRef.current) return
+    const container = containerRef.current
+    const createdAt = performance.now()
     const m = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style:     MAP_STYLE,
-      center:    DEFAULT_CENTER,
-      zoom:      DEFAULT_ZOOM,
+      center:    initialView?.center  ?? DEFAULT_CENTER,
+      zoom:      initialView?.zoom    ?? DEFAULT_ZOOM,
+      bearing:   initialView?.bearing ?? 0,
+      pitch:     initialView?.pitch   ?? 0,
       attributionControl: false,
       canvasContextAttributes: {
         antialias: true,
@@ -189,6 +250,21 @@ export function Map() {
       setMap(m)
     })
 
+    // webglcontextlost does not bubble, so listen in the capture phase to catch both the MapLibre canvas and the
+    // deck.gl overlay canvas, which live inside this container.
+    const onLost = () => {
+      let view: CameraView | null = null
+      try {
+        const c = m.getCenter()
+        view = { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }
+      } catch {
+        // The camera is plain JS state and should always be readable; fall back to the last saved view if not.
+      }
+      setLost(true)
+      onContextLost(view, performance.now() - createdAt)
+    }
+    container.addEventListener('webglcontextlost', onLost, true)
+
     let resizeRaf = 0
     const resizeObserver = new ResizeObserver(() => {
       if (resizeRaf) return
@@ -197,15 +273,17 @@ export function Map() {
         m.resize()
       })
     })
-    resizeObserver.observe(containerRef.current)
+    resizeObserver.observe(container)
 
     return () => {
       if (resizeRaf) cancelAnimationFrame(resizeRaf)
       resizeObserver.disconnect()
+      container.removeEventListener('webglcontextlost', onLost, true)
       regionMarker.remove()
       removeStylePriority()
       m.remove()
     }
+  // Created once per instance; a lost context remounts the instance with the camera it had.
   }, [])
 
   return (
@@ -216,7 +294,12 @@ export function Map() {
       aria-label="Situational awareness map"
     >
       <div ref={containerRef} className="w-full h-full" />
-      {map && (
+      {lost && (
+        <div className="absolute inset-0 flex items-center justify-center bg-onyx-black pointer-events-none" role="status">
+          <span className="label-caps text-on-surface-variant">Graphics reset · restoring map</span>
+        </div>
+      )}
+      {map && !lost && (
         <>
           <TerrainLayer          map={map} />
           <RadarLayer            map={map} />

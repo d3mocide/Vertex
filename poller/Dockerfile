@@ -42,6 +42,7 @@ COPY --chown=vertex:vertex requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
 
 COPY --chown=vertex:vertex . .
+COPY --from=regions --chown=vertex:vertex / /regions
 
 ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2 \
     MALLOC_CONF=background_thread:true,dirty_decay_ms:3000,muzzy_decay_ms:3000

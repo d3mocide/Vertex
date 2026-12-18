@@ -24,8 +24,10 @@ attrs==26.1.0
     #   aiohttp
     #   jsonschema
     #   referencing
-av==19.0.0
-    # via faster-whisper
+av==18.1.1
+    # via
+    #   -r transcription/requirements.txt
+    #   faster-whisper
 boto3==1.43.121
     # via litellm
 botocore==1.43.121

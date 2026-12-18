@@ -5,6 +5,37 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-18 — Maintain release notes between releases
+
+- Added a changelog with an Unreleased section and the first versioned release as its baseline. Seeded pending changes and documented the PR and release process in the contributor guidance and PR template.
+
+## 2026-12-17 — Bundle approved region packs and allow extra manifests
+
+- Backend and poller images include the reviewed regional provider code and approved packs. Production Compose uses the bundled files; the development override mounts the checkout's regions for iteration.
+- `REGION_EXTRA_PACKS_DIR` adds a separate directory of custom manifests to both services. Bundled IDs cannot be shadowed, and invalid extra manifests remain visible with validation errors. The pack authoring guide covers a read-only mount for both services.
+- Built both images and verified Oregon and Washington are discovered without host mounts; exercised an additional mounted pack, duplicate-ID handling, provider startup selection, and scanner-control regression tests. Added CI image and transcription-decode checks.
+
+## 2026-12-17 — Isolated development stack and image-based runtime
+
+- Started an isolated development stack with separate database, Redis and recording volumes, a private copy of production feed settings, local CPU Whisper, and direct OP25 metadata and audio. Scanner skip commands are disabled in the dev instance.
+- Prepared image builds that bundle regional providers and a production Compose configuration that does not mount application code. Backend and poller images built and imported successfully without source mounts; these changes have not been released or deployed. Production was switched to image-based backend, poller and radio code, and the checkout was sparsified; regional providers still mount from the checkout until a later release.
+- Pinned PyAV 18.1.1 because PyAV 19 breaks faster-whisper 1.2.1 audio decoding; added a generated-WAV decode check to CI. Verified local transcription of live recorded calls and a test response from the configured LLM.
+
+## 2026-12-17 — Publish container images only for releases
+
+- Restricted the image workflow to semantic version tags whose exact commit passed the main-branch Tests workflow. Releases publish version, SHA and latest image tags; ordinary main pushes do not publish images.
+- Updated the prebuilt image instructions to pin a release tag and its matching Compose configuration.
+
+## 2026-12-17 — Move incident camera-frame experiment off production
+
+- Copied the private bake-off inputs, frame captures and collector to the development machine; stopped the production collector and started it locally against the production Redis feeds through an SSH tunnel.
+- Verified the transferred file count and size, and that the local collector reads both incident and camera feeds. The experiment collector now reads the isolated development Redis directly, without an SSH tunnel. Experiment data and credentials remain outside the repository; the development stack connects directly to OP25.
+
+## 2026-12-15 — Parakeet TDT transcription trial
+
+- Compared Parakeet TDT 1.1B q8 with Whisper large-turbo on 150 recorded radio calls by side-by-side reading, without ground truth. Parakeet was about twice as fast with comparable or better transcripts, but spelled out numbers.
+- A live trial was reverted to Whisper after the experimental backend's memory grew from 1.9 GB to over 4 GB within a few hundred calls, including repeated-clip testing. The number-formatting experiment was not retained.
+
 ## 2026-12-17 — Refresh Material Symbols subset
 
 - Regenerated the bundled icon font and manifest for material-symbols 0.50.0; the subset check and frontend production build pass.
@@ -34,6 +65,12 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 - [street_corrections.py](poller/street_corrections.py): a street name in a transcript is replaced only when no street of that name and type exists in the gazetteer, a similar one does, it is verified against Nominatim (house number on the address street, or a real intersection with it for cross streets) and it is the only candidate that passes.
 - The radio incident poller checks new transcripts each minute and stores the result in `p25_recordings.transcription_corrected`; the raw `transcription` is never modified. Incident extraction and the radio API read the corrected text; the API also returns `transcription_heard`.
 - Tests in [test_street_corrections.py](poller/tests/test_street_corrections.py).
+
+## 2026-12-01 — Fix: map turns white after running for a long time
+
+- The browser can drop a page's WebGL context (GPU driver reset, display sleep/wake, memory pressure, a tab left up for days). Neither MapLibre nor deck.gl's `MapboxOverlay` fully recovers, so the map went white while the panels kept updating (seen on the Wall Display PWA).
+- `frontend/src/components/Map.tsx`: `Map` is now a thin wrapper (keeps `useWebSocket`/`useRegions` so the socket is not reopened) around `MapInstance`. A capture-phase `webglcontextlost` listener on the map container catches either canvas (MapLibre or deck overlay), saves the camera (centre, zoom, bearing, pitch), shows a "Graphics reset · restoring map" placeholder and remounts the instance with that camera. Delay starts at 1 s and doubles on repeated losses (max 60 s); an instance that stayed up 10 min resets the backoff.
+- Validation: `npx tsc --noEmit` exit 0.
 
 ## 2026-11-26 — Centralized Desktop Triage Dashboard, Wall Display mode, and Phone Quick-Glance Sheet
 

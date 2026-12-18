@@ -40,7 +40,7 @@ COMPOSE = "docker-compose.yml"
 # PACK_* are API keys named by region pack manifests (a gtfs_rt provider's key); the packs, not Settings, define them.
 KNOWN_PATTERNS = (re.compile(r"MQTT_[A-Z0-9_]+_(USERNAME|PASSWORD)"), re.compile(r"PACK_[A-Z0-9_]+"))
 
-EXTRA_KNOWN = {"COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES", "VERTEX_ENV_FILE", "PYTHONPATH", "TZ"}
+EXTRA_KNOWN = {"COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES", "VERTEX_ENV_FILE", "REGION_EXTRA_PACKS_DIR", "PYTHONPATH", "TZ"}
 
 # Keys whose value is a secret: even key-name-only output is fine, but never echo anything beside them.
 _BOOL_TRUE = {"1", "true", "t", "yes", "y", "on"}

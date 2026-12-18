@@ -6,6 +6,17 @@
 # The Vite proxy config (vite.config.ts) handles /api, /ws, and /health.
 
 services:
+  backend:
+    volumes:
+      - ./backend:/app:ro
+      - ./regions:/regions:ro
+  poller:
+    volumes:
+      - ./poller:/app:ro
+      - ./regions:/regions:ro
+  radio:
+    volumes:
+      - ./poller:/app:ro
   frontend:
     build:
       context: ./frontend
