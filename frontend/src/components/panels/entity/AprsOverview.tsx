@@ -43,7 +43,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
       {(stationType || symDesc) && (
         <div className="flex items-center gap-2 mb-2">
           {stationType && (
-            <span className={`label-caps text-[11px] px-1.5 py-0.5 rounded-sm border border-white/10 ${STATION_TYPE_COLORS[stationType] ?? 'text-on-surface-variant bg-white/5'}`}>
+            <span className={`label-caps text-[11px] px-1.5 py-0.5 border border-white/10 ${STATION_TYPE_COLORS[stationType] ?? 'text-on-surface-variant bg-white/5'}`}>
               {stationType}
             </span>
           )}
@@ -55,7 +55,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
 
       {/* Weather data card — only for weather stations with wx data */}
       {wx && (
-        <div className="bg-white/5 border border-white/10 rounded-sm p-2 mb-3 stack-y-2">
+        <div className="bg-white/5 border border-white/10 p-2 mb-3 stack-y-2">
           <span className="label-caps text-[11px] text-sky-400/80 block">Live Conditions</span>
           <div className="grid grid-cols-2 gap-2">
             {typeof wx.temp_f === 'number' && (
@@ -120,7 +120,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm relative overflow-hidden">
+        <div className="bg-white/5 border border-white/10 p-2 relative overflow-hidden">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant relative z-10">
             <span className="ms text-[12px]">height</span>
             <span className="label-caps text-[11px]">Altitude</span>
@@ -130,7 +130,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm relative overflow-hidden">
+        <div className="bg-white/5 border border-white/10 p-2 relative overflow-hidden">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant relative z-10">
             <span className="ms text-[12px]">speed</span>
             <span className="label-caps text-[11px]">Speed</span>
@@ -140,7 +140,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">explore</span>
             <span className="label-caps text-[11px]">Heading</span>
@@ -150,7 +150,7 @@ export function AprsOverview({ entity, getIdentity }: OverviewProps) {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">social_distance</span>
             <span className="label-caps text-[11px]">Distance</span>

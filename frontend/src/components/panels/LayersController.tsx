@@ -8,6 +8,33 @@ import type { SubFilters, Track } from '../../storeTypes'
 import { ALL_DEFS, GROUPS, PRESETS, type LayerDef, type Scene } from '../../layers/layerCatalog'
 import { DISPATCH_FILTERS } from '../../layers/dispatchFilter'
 import { deleteView, loadViews, saveView, type SavedView } from '../../layers/layerViews'
+import { CustomLayersTab } from './CustomLayersTab'
+
+const LAYER_ICON_COLOR: Record<string, string> = {
+  aircraft:                'text-cyan-adsb',
+  vessel:                  'text-green-ais',
+  bus:                     'text-transit-bus',
+  train:                   'text-amber-gold',
+  mesh_node:               'text-lime-rf',
+  aprs:                    'text-cyan-adsb',
+  radarVisible:            'text-cyan-adsb',
+  goesVisible:             'text-violet-space',
+  smokeVisible:            'text-on-surface',
+  nwsAlertsVisible:        'text-red-emergency',
+  lightningVisible:        'text-amber-gold',
+  lightningDensityVisible: 'text-amber-gold',
+  fire_incident:           'text-red-emergency',
+  firePerimetersVisible:   'text-red-emergency',
+  fireDangerVisible:       'text-amber-p25',
+  gaugesVisible:           'text-cyan-adsb',
+  outagesVisible:          'text-red-emergency',
+  dispatchVisible:         'text-amber-p25',
+  geofencesVisible:        'text-amber-gold',
+  railTracksVisible:       'text-amber-gold',
+  camerasVisible:          'text-on-surface',
+  rf_sensor:               'text-lime-rf',
+  trailsVisible:           'text-cyan-adsb',
+}
 
 type Store = Record<string, unknown>
 
@@ -52,7 +79,7 @@ function Tile({ def, on, facetCount = 0, facetOpen = false, onFacet }: {
         title={def.hint}
         className={`flex-1 min-w-0 flex items-center gap-1.5 px-2 py-2 border text-left text-[11px] font-bold uppercase tracking-wider transition-colors ${focus} ${border} ${on ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'}`}
       >
-        <span className={`ms text-[16px] leading-none ${on ? 'text-amber-gold' : ''}`} aria-hidden="true">{def.icon}</span>
+        <span className={`ms text-[16px] leading-none ${on ? (LAYER_ICON_COLOR[def.key] ?? 'text-amber-gold') : ''}`} aria-hidden="true">{def.icon}</span>
         <span className="truncate">{def.label}</span>
         {facetCount > 0 && <span className="hidden sm:inline font-mono text-amber-gold" title="Sub-filters active">{facetCount}</span>}
         {on && <span className="ms hidden sm:inline-block ml-auto text-[14px] text-amber-gold" aria-hidden="true">check</span>}
@@ -250,6 +277,8 @@ function LayersPanel({ onClose }: { onClose: () => void }) {
   const [dispatchFiltersOpen, setDispatchFiltersOpen] = useState(false)
   const radarOpacity = useCivicStore((s) => s.radarOpacity)
   const setRadarOpacity = useCivicStore((s) => s.setRadarOpacity)
+  const customLayerCount = useCivicStore((s) => s.customLayers.length)
+  const [drawerTab, setDrawerTab] = useState<'layers' | 'custom'>('layers')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -281,7 +310,7 @@ function LayersPanel({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-label="Map layers"
-      className="fixed inset-x-2 bottom-[calc(7.25rem+env(safe-area-inset-bottom))] lg:bottom-auto lg:inset-x-auto lg:top-[calc(var(--chrome-top)+7rem)] lg:right-4 z-45 lg:w-[400px] max-h-[58vh] lg:max-h-[calc(100vh-14rem)] flex flex-col hud-panel cursor-default"
+      className="fixed inset-x-2 bottom-[calc(7.25rem+env(safe-area-inset-bottom))] lg:bottom-auto lg:inset-x-auto lg:top-[calc(var(--chrome-top)+5.5rem)] lg:right-4 z-45 lg:w-[400px] max-h-[58vh] lg:max-h-[calc(100vh-9.5rem)] flex flex-col hud-panel cursor-default"
     >
       {/* Header and presets stay put; only the layer list scrolls. */}
       <div className="shrink-0 p-4 pb-3 border-b border-white/10">
@@ -293,6 +322,23 @@ function LayersPanel({ onClose }: { onClose: () => void }) {
           </div>
           <button onClick={onClose} className="ms text-[20px] text-on-surface-variant hover:text-on-surface leading-none p-1 focus:outline-hidden" title="Close layers" aria-label="Close layers">close</button>
         </div>
+        <div className="flex border-b border-white/10 -mx-4 px-4 mb-3">
+          <button
+            type="button"
+            onClick={() => setDrawerTab('layers')}
+            className={`px-3 py-1.5 text-[11px] font-bold tracking-widest uppercase border-b-2 transition-colors focus:outline-hidden ${drawerTab === 'layers' ? 'text-amber-gold border-amber-gold' : 'text-on-surface-variant hover:text-on-surface border-transparent'}`}
+          >
+            Built-in ({onCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerTab('custom')}
+            className={`px-3 py-1.5 text-[11px] font-bold tracking-widest uppercase border-b-2 transition-colors focus:outline-hidden ${drawerTab === 'custom' ? 'text-amber-gold border-amber-gold' : 'text-on-surface-variant hover:text-on-surface border-transparent'}`}
+          >
+            Custom ({customLayerCount})
+          </button>
+        </div>
+        {drawerTab === 'layers' && <>
         <div className="flex items-end gap-2">
           <div className="flex-1 min-w-0">
             <label htmlFor="map-layer-scene" className="label-caps block mb-1">Layer mix</label>
@@ -355,8 +401,14 @@ function LayersPanel({ onClose }: { onClose: () => void }) {
         <p className="mt-1.5 text-[11px] text-on-surface-variant leading-snug min-h-[1.5em]">
           {activePreset ? (PRESETS.find(p => p.id === activePreset.id)?.hint ?? `Saved layers and filters. Camera and opacity are unchanged.`) : 'Custom mix. Choose a preset or save these layers and filters.'}
         </p>
+        </>}
       </div>
 
+      {drawerTab === 'custom' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 pt-3">
+          <CustomLayersTab />
+        </div>
+      ) : (
       <div className="flex-1 min-h-0 overflow-y-auto p-4 pt-3">
         <details className="mb-4 border-b border-white/10 pb-3">
           <summary className="text-[11px] font-bold text-on-surface cursor-pointer focus-visible:outline-amber-gold">
@@ -443,19 +495,22 @@ function LayersPanel({ onClose }: { onClose: () => void }) {
           <ViewControls />
         </section>
       </div>
+      )}
     </div>
   )
 }
 
 export function LayersController({ onOpenChange }: { onOpenChange?: (open: boolean) => void } = {}) {
-  const [open, setOpen] = useState(false)
+  const activeMapDrawer = useCivicStore((s) => s.activeMapDrawer)
+  const setActiveMapDrawer = useCivicStore((s) => s.setActiveMapDrawer)
+  const open = activeMapDrawer === 'layers'
   useEffect(() => { onOpenChange?.(open) }, [open, onOpenChange])
   const offered = useOfferedLayers()
   const count = useCivicStore((s) => offered.reduce((n, d) => n + (readLayer(s as unknown as Store & { entityFilter: Record<string, boolean> }, d) ? 1 : 0), 0))
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setActiveMapDrawer(open ? null : 'layers')}
         className={`${TRIGGER_CLASS} ${open ? 'text-amber-gold border-amber-gold' : 'text-on-surface-variant'}`}
         aria-expanded={open}
         title={`${count} layers enabled; open to inspect or change`}
@@ -464,7 +519,7 @@ export function LayersController({ onOpenChange }: { onOpenChange?: (open: boole
         LAYERS
         <span className="font-mono text-amber-gold">{count}</span>
       </button>
-      {open && <LayersPanel onClose={() => setOpen(false)} />}
+      {open && <LayersPanel onClose={() => setActiveMapDrawer(null)} />}
     </div>
   )
 }

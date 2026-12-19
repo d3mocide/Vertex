@@ -481,20 +481,59 @@
      empty band. The row's own 48px height centres the logo below most of it. */
     --edge-clear: 5px; /* the user's pick: a small bump off the status bar */
   }
+}
 
-  /* MapLibre control override — must live outside @layer so it wins over
+/* MapLibre control overrides — must live outside @layer so they win over
    un-layered MapLibre stylesheet rules (cascade layers spec: un-layered
    author styles beat layered styles of any kind). */
-  @media (max-width: 1023px) {
-    .maplibregl-ctrl-bottom-right {
-      bottom: auto !important;
-      /* Drop the zoom/compass control clear of the full top chrome stack:
-       status-bar safe area + advisory bar + header + env bar. Using the
-       safe-area inset keeps the zoom-in button visible under the notch /
-       Dynamic Island instead of hiding behind the env bar. */
-      top: calc(var(--chrome-top) + 7.5rem) !important;
-      right: calc(env(safe-area-inset-right, 0px) + 0.5rem) !important;
-    }
+.maplibregl-ctrl-group {
+  background: rgba(10, 10, 10, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(8px);
+}
+.maplibregl-ctrl-group button {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  transition: background-color 150ms ease;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.maplibregl-ctrl-group button:hover {
+  background-color: rgba(255, 184, 0, 0.14) !important;
+}
+.maplibregl-ctrl-group button:focus-visible {
+  outline: 1px solid #ffb800 !important;
+  outline-offset: -1px;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+.maplibregl-ctrl-group button:hover .maplibregl-ctrl-icon {
+  filter: invert(0.82) sepia(1) saturate(4) hue-rotate(5deg);
+}
+.map-controls-hidden .maplibregl-ctrl-bottom-right {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .map-fullbleed .maplibregl-ctrl-bottom-right {
+    bottom: 3.25rem !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: auto !important;
+    /* Drop the zoom/compass control clear of the full top chrome stack:
+     status-bar safe area + advisory bar + header + env bar. Using the
+     safe-area inset keeps the zoom-in button visible under the notch /
+     Dynamic Island instead of hiding behind the env bar. */
+    top: calc(var(--chrome-top) + 7.5rem) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 0.5rem) !important;
   }
 }
 

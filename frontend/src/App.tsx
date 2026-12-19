@@ -10,9 +10,7 @@ import { getUserRole, setSession } from './auth'
 import { API_BASE } from './config'
 
 import { AlertStatusBar }    from './components/layout/AlertStatusBar'
-import { Sidebar }           from './components/layout/Sidebar'
 import { Header }            from './components/layout/Header'
-import { EnvBar }            from './components/layout/EnvBar'
 import { MobileNav }         from './components/layout/MobileNav'
 import { SettingsPanel }     from './components/layout/SettingsPanel'
 import { HelpPanel }         from './components/panels/HelpPanel'
@@ -34,6 +32,7 @@ import { EntitySearchPanel }   from './components/panels/EntitySearchPanel'
 import { PlaybackController }  from './components/panels/PlaybackController'
 import { GeofenceController }  from './components/panels/GeofenceController'
 import { LayersController }    from './components/panels/LayersController'
+import { MapQuickFilters }     from './components/panels/MapQuickFilters'
 import { CameraModal }         from './components/panels/CameraModal'
 import { IncidentsPanel }      from './components/panels/IncidentsPanel'
 import { CommsPanel }          from './components/panels/CommsPanel'
@@ -105,16 +104,20 @@ function Dashboard() {
       className={`dark h-full w-full overflow-hidden flex flex-col font-body text-sm antialiased bg-onyx-black text-on-surface lg:pt-safe-chrome ${wallMode ? 'pb-0' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0'}`}
       data-mode={mode}
     >
-      {/* Ambient grid and light behind Dashboard / Wall panels (painted before the map, so the
-          slotted map stays on top of it) — gives the frosted panels something to blur. */}
-      {(wallMode || activeTab === 'dashboard') && <DashboardBackdrop />}
+      {/* Ambient grid and light behind panels and frosted chrome (painted before the map,
+          so the map stays on top of it) — gives frosted header, bottom bar, and cards atmosphere to blur. */}
+      <DashboardBackdrop />
 
       {/* Single shared MapLibre + Deck.gl instance — full-bleed on Map, slotted on Dashboard/Wall */}
       <div
         className={`fixed z-0 overflow-hidden ${
+          wallMode || (activeTab !== 'safety' && activeTab !== 'dashboard') ? 'map-controls-hidden ' : ''
+        }${
+          !wallMode && activeTab === 'safety' ? 'map-fullbleed ' : ''
+        }${
           mapSlotted
             ? 'opacity-100'
-            : `inset-0 transition-opacity duration-300 ${activeTab === 'safety' ? 'opacity-100' : 'opacity-30 pointer-events-none'}`
+            : `inset-0 transition-opacity duration-300 ${activeTab === 'safety' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`
         }`}
         style={
           mapSlotted && mapSlotRect
@@ -147,103 +150,86 @@ function Dashboard() {
         aria-hidden="true"
       />
 
-      {/* Phones: one top bar. Its surface runs up under the status bar (and
-          the iOS 26+ edge blur, which only has plain colour to smear), with
-          the header and then the advisory strip at its bottom edge — a
-          separate dark band above an amber strip read as an empty gap. */}
-      <div className="lg:hidden shrink-0 relative z-40 pt-safe-chrome bg-onyx-deep/90 backdrop-blur-md shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-        {isCritical && <div className="absolute inset-0 bg-red-emergency/5 pointer-events-none" aria-hidden="true" />}
-        <Header flush />
-        <AlertStatusBar />
-      </div>
-
-      <div className="hidden lg:block shrink-0">
-        <AlertStatusBar />
-      </div>
-
-      <div className="flex flex-1 min-h-0 relative z-10 pointer-events-none">
-        <div className="hidden lg:flex pointer-events-auto h-full shrink-0">
-          <Sidebar />
+      {/* Top chrome: single responsive Header + dynamic AlertStatusBar.
+          Phones stack Header above AlertStatusBar under the safe-area band;
+          desktop puts AlertStatusBar at the top edge above Header. */}
+      <div className="shrink-0 relative z-40 pt-safe-chrome lg:pt-0 flex flex-col bg-onyx-deep/90 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none shadow-[0_4px_30px_rgba(0,0,0,0.5)] lg:shadow-none">
+        {isCritical && <div className="lg:hidden absolute inset-0 bg-red-emergency/5 pointer-events-none" aria-hidden="true" />}
+        <div className="order-2 lg:order-1">
+          <AlertStatusBar />
         </div>
+        <div className="order-1 lg:order-2">
+          <Header />
+        </div>
+      </div>
 
-        <div className="relative flex-1 min-w-0 overflow-hidden transition-all duration-300 pointer-events-none">
-          <div className="hidden lg:block absolute top-0 inset-x-0 z-40 pointer-events-none">
-            <div className="pointer-events-auto">
-              <Header />
-              <EnvBar />
+      {/* Main workspace: fills the exact height between top chrome and docked Unified Bottom Bar */}
+      <div className="relative flex-1 min-h-0 overflow-hidden z-10 pointer-events-none *:pointer-events-auto">
+        {/* Centralized Desktop Triage Dashboard — keeps pointer-events-none
+            on the outer frame so the transparent map cutout stays interactive. */}
+        {activeTab === 'dashboard' && (
+          <>
+            <div className="absolute inset-0 z-10 pointer-events-none!">
+              <DesktopDashboard />
             </div>
+            <EntityDetail />
+          </>
+        )}
+
+        {/* Page scroller — desktop bottom bar is docked outside the scroller,
+            mobile reserves space for the docked audio bar above MobileNav. */}
+        {activeTab !== 'safety' && activeTab !== 'dashboard' && (
+          <div id="page-scroll" className="absolute inset-0 z-10 bg-onyx-black/55 backdrop-blur-xs overflow-y-auto pb-14 lg:pb-4">
+            {activeTab === 'infrastructure' && <InfrastructureGrid />}
+            {activeTab === 'environment'    && <EnvironmentPanel   />}
+            {activeTab === 'intel'          && <IntelPanel         />}
+            {activeTab === 'events'         && <EventLogPanel      />}
+            {activeTab === 'incidents'      && <IncidentsPanel     />}
+            {activeTab === 'comms'          && <CommsPanel         />}
+            {activeTab === 'flightlog'      && <FlightLogPanel     />}
           </div>
+        )}
 
-          <div className="absolute inset-0 overflow-hidden pointer-events-none *:pointer-events-auto">
-
-            {/* Centralized Desktop Triage Dashboard — keeps pointer-events-none
-                on the outer frame so the transparent map cutout stays interactive. */}
-            {activeTab === 'dashboard' && (
-              <>
-                <div className="absolute top-0 lg:top-24 inset-x-0 bottom-0 z-10 pointer-events-none!">
-                  <DesktopDashboard />
-                </div>
-                <EntityDetail />
-              </>
-            )}
-
-            {/* Page scroller. Bottom padding reserves room for the audio bar
-                (docked above the nav on mobile, floating on desktop) so it
-                never covers the end of a page. */}
-            {activeTab !== 'safety' && activeTab !== 'dashboard' && (
-              <div id="page-scroll" className="absolute top-0 lg:top-24 inset-x-0 bottom-0 z-10 bg-onyx-black/40 backdrop-blur-xs overflow-y-auto pb-14 lg:pb-24">
-                {activeTab === 'infrastructure' && <InfrastructureGrid />}
-                {activeTab === 'environment'    && <EnvironmentPanel   />}
-                {activeTab === 'intel'          && <IntelPanel         />}
-                {activeTab === 'events'         && <EventLogPanel      />}
-                {activeTab === 'incidents'      && <IncidentsPanel     />}
-                {activeTab === 'comms'          && <CommsPanel         />}
-                {activeTab === 'flightlog'      && <FlightLogPanel     />}
-              </div>
-            )}
-
-            <TacticalAudio />
-
-            {activeTab === 'safety' && (
-              <>
+        {activeTab === 'safety' && (
+          <>
+            <div className={layersOpen ? 'hidden lg:contents' : 'contents'}>
+              <EntitySearchPanel />
+            </div>
+            <EntityDetail />
+            <TransitRouteChip />
+            <MapQuickFilters />
+            <div className="absolute top-2 lg:top-3 left-2 lg:left-[352px] flex flex-col lg:flex-row items-start gap-2 z-30 pointer-events-none *:pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => setMapToolsOpen((v) => !v)}
+                aria-expanded={mapToolsOpen}
+                className={`lg:hidden h-10 px-3 flex items-center gap-2 border backdrop-blur-md font-bold text-[11px] uppercase tracking-widest transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${mapToolsOpen ? 'bg-amber-gold text-onyx-black border-amber-gold' : 'bg-onyx-black/70 border-amber-gold/40 text-amber-gold'}`}
+              >
+                <span className="ms text-[18px] leading-none" aria-hidden="true">{mapToolsOpen ? 'close' : 'construction'}</span>
+                Tools
+              </button>
+              <div className={`${mapToolsOpen ? 'flex' : 'hidden'} lg:flex flex-col lg:flex-row items-start gap-2`}>
                 <div className={layersOpen ? 'hidden lg:contents' : 'contents'}>
-                  <EntitySearchPanel />
+                  <PlaybackController />
+                  <GeofenceController />
+                  <AnnotationController />
                 </div>
-                <EntityDetail />
-                <TransitRouteChip />
-                <div className="absolute top-2 lg:top-28 left-2 lg:left-[352px] flex flex-col lg:flex-row items-start gap-2 z-30 pointer-events-none *:pointer-events-auto">
-                  <button
-                    type="button"
-                    onClick={() => setMapToolsOpen((v) => !v)}
-                    aria-expanded={mapToolsOpen}
-                    className={`lg:hidden h-10 px-3 flex items-center gap-2 border backdrop-blur-md font-bold text-[11px] uppercase tracking-widest transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${mapToolsOpen ? 'bg-amber-gold text-onyx-black border-amber-gold' : 'bg-onyx-black/70 border-amber-gold/40 text-amber-gold'}`}
-                  >
-                    <span className="ms text-[18px] leading-none" aria-hidden="true">{mapToolsOpen ? 'close' : 'construction'}</span>
-                    Tools
-                  </button>
-                  <div className={`${mapToolsOpen ? 'flex' : 'hidden'} lg:flex flex-col lg:flex-row items-start gap-2`}>
-                    <div className={layersOpen ? 'hidden lg:contents' : 'contents'}>
-                      <PlaybackController />
-                      <GeofenceController />
-                      <AnnotationController />
-                    </div>
-                    <LayersController onOpenChange={setLayersOpen} />
-                  </div>
-                </div>
-                <MobileGlanceSheet hidden={layersOpen || Boolean(selectedEntityId) || Boolean(selectedCamId)} />
-              </>
-            )}
+                <LayersController onOpenChange={setLayersOpen} />
+              </div>
+            </div>
+            <MobileGlanceSheet hidden={layersOpen || Boolean(selectedEntityId) || Boolean(selectedCamId)} />
+          </>
+        )}
 
-            {isCritical && activeTab !== 'safety' && activeTab !== 'dashboard' && (
-              <>
-                <EntityDetail />
-              </>
-            )}
+        {isCritical && activeTab !== 'safety' && activeTab !== 'dashboard' && (
+          <EntityDetail />
+        )}
 
-            <CameraModal />
-          </div>
-        </div>
+        <CameraModal />
       </div>
+
+      {/* Unified Bottom Bar — docked outside workspace on desktop, above MobileNav on mobile */}
+      <TacticalAudio />
 
       <MobileNav />
       </>

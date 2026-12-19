@@ -19,7 +19,7 @@ export const GROUPS: GroupDef[] = [
   { id: 'live', label: 'Moving traffic', layers: [
     { key: 'aircraft', kind: 'entity', label: 'Aircraft', icon: 'flight' },
     { key: 'vessel', kind: 'entity', label: 'Vessels', icon: 'sailing' },
-    { key: 'bus', kind: 'entity', label: 'Buses', icon: 'directions_bus' },
+    { key: 'bus', kind: 'entity', label: 'Buses', icon: 'directions_bus', contract: 'transit.vehicles' },
     { key: 'train', kind: 'entity', label: 'Trains', icon: 'directions_railway' },
   ] },
   { id: 'comms', label: 'Communications', layers: [

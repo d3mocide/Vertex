@@ -43,15 +43,17 @@ export function KpiTile({
   seriesLabel?: string
 }) {
   const big = size === 'wall'
+  const nonZeroBuckets = series ? series.filter((v) => v > 0).length : 0
+  const barHeight = big ? 28 : nonZeroBuckets <= 2 ? 14 : 20
   return (
     <div className="pointer-events-auto min-w-0 bg-white/4 backdrop-blur-md border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-3 pt-2 pb-1.5 flex flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 min-w-0">
-          <span className={`ms text-[14px] leading-none ${colorClass}`} aria-hidden="true">{icon}</span>
-          <span className="label-caps truncate">{label}</span>
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <span className="flex items-center gap-1 min-w-0">
+          <span className={`ms text-[14px] leading-none shrink-0 ${colorClass}`} aria-hidden="true">{icon}</span>
+          <span className={`label-caps truncate ${big ? 'text-[10px] tracking-[0.12em]' : ''}`}>{label}</span>
         </span>
         {total != null && (
-          <span className="font-mono text-[10px] text-on-surface-variant shrink-0">
+          <span className={`font-mono text-[10px] text-on-surface-variant shrink-0 ${big ? 'hidden xl:inline' : ''}`}>
             {total.toLocaleString()} <span className="opacity-70">{totalLabel}</span>
           </span>
         )}
@@ -62,8 +64,8 @@ export function KpiTile({
       </div>
       {extra && <div className="font-mono text-[10px] text-on-surface-variant truncate mt-0.5">{extra}</div>}
       {series && series.length > 0 && (
-        <div className="mt-1.5">
-          <HourBars values={series} className={colorClass} height={big ? 30 : 22} label={seriesLabel ?? `${label}, last 24 hours by hour`} />
+        <div className="mt-1">
+          <HourBars values={series} className={colorClass} height={barHeight} label={seriesLabel ?? `${label}, last 24 hours by hour`} />
           <div className="flex justify-between font-mono text-[8px] text-on-surface-variant/70 mt-0.5" aria-hidden="true">
             {axis.map((a) => <span key={a}>{a}</span>)}
           </div>
@@ -119,18 +121,18 @@ export function BriefingView({
         </div>
       )}
       {changes.length > 0 && (
-        <div className="mt-2.5">
+        <div className="mt-2">
           <div className="label-caps mb-1">Since last briefing</div>
           <ul className="stack-y-1">
-            {changes.slice(0, wall ? 1 : 3).map((p, i) => <Point key={`c${i}`} p={p} size={size} />)}
+            {changes.slice(0, showAll ? changes.length : wall ? 1 : 2).map((p, i) => <Point key={`c${i}`} p={p} size={size} />)}
           </ul>
         </div>
       )}
       {devs.length > 0 && (
-        <div className="mt-2.5">
+        <div className="mt-2">
           <div className="label-caps mb-1">Key developments</div>
           <ul className="stack-y-1">
-            {shownDevs.map((p, i) => <Point key={`d${i}`} p={p} size={size} />)}
+            {(showAll ? devs : devs.slice(0, wall ? limit : 2)).map((p, i) => <Point key={`d${i}`} p={p} size={size} />)}
           </ul>
         </div>
       )}
@@ -261,8 +263,9 @@ export function ForecastView({ forecast, size = 'desk', hours = 12 }: { forecast
   const span = Math.max(1, tMax - tMin)
   // A few degrees across the window draws a flat row of dots that says nothing; show the trend only when it moves.
   const showTrend = temps.length > 1 && tMax - tMin >= 6
+  const periodLimit = wall ? 3 : 6
   return (
-    <div className={wall ? 'px-3.5 py-2' : 'px-3 py-2'}>
+    <div className={wall ? 'px-3.5 py-2' : 'px-3 py-2 flex-1 flex flex-col justify-between gap-2'}>
       <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${hrs.length}, minmax(0, 1fr))` }}>
         {hrs.map((h) => {
           const pop = h.pop ?? 0
@@ -287,15 +290,15 @@ export function ForecastView({ forecast, size = 'desk', hours = 12 }: { forecast
         })}
       </div>
       {forecast.periods.length > 0 && (
-        <div className={`grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-white/6`}>
-          {forecast.periods.slice(0, 3).map((p) => (
+        <div className={`grid grid-cols-3 gap-x-2.5 gap-y-2 ${wall ? 'mt-2' : ''} pt-2 border-t border-white/6`}>
+          {forecast.periods.slice(0, periodLimit).map((p) => (
             <div key={p.name} className="min-w-0">
               <div className="label-caps truncate">{p.name}</div>
               <div className="font-mono text-[13px] font-bold text-on-surface">
                 {p.temp_f != null ? `${p.temp_f}°` : '—'}
                 {p.pop != null && p.pop > 0 && <span className="text-[10px] font-normal text-on-surface-variant"> · {p.pop}%</span>}
               </div>
-              <div className="text-[10px] text-on-surface-variant truncate" title={p.detail ?? p.short}>{p.short}</div>
+              <div className="text-[10px] text-on-surface-variant leading-snug line-clamp-2" title={p.detail ?? p.short}>{p.short}</div>
             </div>
           ))}
         </div>

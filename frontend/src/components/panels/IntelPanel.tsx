@@ -84,9 +84,12 @@ function StoryCard({ story, read, onOpen, compact = false }: {
   )
 }
 
+const SIGNAL_TOPICS = new Set(['Safety', 'Weather', 'Transportation', 'Government'])
+
 export function IntelPanel() {
-  const { alerts, news } = useCivicPick('alerts', 'news')
+  const { alerts, news, connected } = useCivicPick('alerts', 'news', 'connected')
   const [topic, setTopic] = useState<string>('all')
+  const [signalOnly, setSignalOnly] = useState(true)
   const [query, setQuery] = useState('')
   const [read, setRead] = useState<Set<string>>(loadRead)
 
@@ -101,28 +104,47 @@ export function IntelPanel() {
   const resources = useMemo(() => news.filter((n) => n.category === 'Tactical Resources'), [news])
   const agency = alerts.filter((a: AlertItem) => a.source === 'flashalert')
 
+  const signalStories = useMemo(
+    () => stories.filter((s) =>
+      s.emergency ||
+      (SIGNAL_TOPICS.has(s.topic ?? '') && !SIDELINED.has(s.topic ?? '') && (s.local ?? 0) >= 1),
+    ),
+    [stories],
+  )
+  const activeStories = signalOnly ? signalStories : stories
+
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
-    for (const s of stories) c[s.topic ?? 'Other'] = (c[s.topic ?? 'Other'] ?? 0) + 1
+    for (const s of activeStories) c[s.topic ?? 'Other'] = (c[s.topic ?? 'Other'] ?? 0) + 1
     return c
-  }, [stories])
+  }, [activeStories])
 
   const q = query.trim().toLowerCase()
-  const shown = stories.filter((s) =>
+  const shown = activeStories.filter((s) =>
     (topic === 'all' || (s.topic ?? 'Other') === topic)
     && (!q || `${s.title} ${s.summary ?? ''} ${s.source}`.toLowerCase().includes(q)))
   // Already ranked by the server (local relevance, safety, freshness).
   const local = shown.filter((s) => (s.local ?? 0) >= 2 && !SIDELINED.has(s.topic ?? '') && isCurrent(s))
   const beyond = shown.filter((s) => !local.includes(s))
-  const unread = stories.filter((s) => (s.local ?? 0) >= 2 && !SIDELINED.has(s.topic ?? '') && isCurrent(s) && !read.has(s.id ?? '')).length
+  const unread = activeStories.filter((s) => (s.local ?? 0) >= 2 && !SIDELINED.has(s.topic ?? '') && isCurrent(s) && !read.has(s.id ?? '')).length
 
   return (
-    <div className="relative w-full h-full z-10 flex flex-col overflow-hidden" role="region" aria-label="Intel">
+    <div className="relative w-full h-full z-10 flex flex-col overflow-hidden" role="region" aria-label="News">
       <PageHeader
-        icon="psychology"
-        title="Intel"
-        subtitle={`${stories.length} stories · ${unread} unread local`}
-        status={<StatusDot label="Live" />}
+        icon="newspaper"
+        title="News"
+        subtitle={`${activeStories.length} ${signalOnly ? 'signal' : 'total'} stories · ${unread} unread local`}
+        status={<StatusDot label={connected ? 'Live' : 'Offline'} tone={connected ? 'good' : 'alert'} pulse={connected} />}
+        controls={
+          <>
+            <Chip active={signalOnly} onClick={() => { setSignalOnly(true); setTopic('all') }}>
+              Signal <span className="opacity-70">{signalStories.length}</span>
+            </Chip>
+            <Chip active={!signalOnly} onClick={() => setSignalOnly(false)}>
+              All feeds <span className="opacity-70">{stories.length}</span>
+            </Chip>
+          </>
+        }
       />
       <div className="flex-1 overflow-y-auto p-4 lg:p-6 pb-6 stack-y-5" role="feed" aria-label="Local news">
         <div className="flex flex-col gap-3">
@@ -138,7 +160,7 @@ export function IntelPanel() {
             />
           </label>
           <ChipRow>
-            <Chip active={topic === 'all'} onClick={() => setTopic('all')}>All <span className="opacity-70">{stories.length}</span></Chip>
+            <Chip active={topic === 'all'} onClick={() => setTopic('all')}>All <span className="opacity-70">{activeStories.length}</span></Chip>
             {TOPICS.filter((t) => counts[t]).map((t) => (
               <Chip key={t} active={topic === t} onClick={() => setTopic(topic === t ? 'all' : t)}>
                 {t} <span className="opacity-70">{counts[t]}</span>
@@ -154,7 +176,7 @@ export function IntelPanel() {
         {local.length > 0 && (
           <section>
             <SectionTitle>Local now</SectionTitle>
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 gap-3 ${local.length === 1 ? 'md:grid-cols-1 max-w-2xl' : local.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
               {local.map((s) => <StoryCard key={s.id ?? s.link} story={s} read={read.has(s.id ?? '')} onOpen={() => markRead(s.id)} />)}
             </div>
           </section>
@@ -177,7 +199,7 @@ export function IntelPanel() {
         {beyond.length > 0 && (
           <section>
             <SectionTitle>Oregon, beyond &amp; older</SectionTitle>
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
               {beyond.map((s) => <StoryCard key={s.id ?? s.link} story={s} compact read={read.has(s.id ?? '')} onOpen={() => markRead(s.id)} />)}
             </div>
           </section>

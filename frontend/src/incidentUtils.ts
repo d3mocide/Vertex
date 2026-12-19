@@ -133,9 +133,17 @@ export function triageIncidents(incidents: TrafficIncident[], nowMs = Date.now()
     else if (kind === 'delay') now = dist <= NOW_RADIUS_KM && (updated == null || updated <= DELAY_FRESH_DAYS)
 
     if (now) {
-      // Closures cluster (poller `group`); everything else stands alone.
-      const key = kind === 'closure' && inc.group ? inc.group : `solo-${clusters.size}-${inc.title}`
-      clusters.set(key, [...(clusters.get(key) ?? []), inc])
+      // Closures cluster (poller `group`); identical solo/delay notices deduplicate by normalized title + location + description.
+      const dedupeKey = [kind, inc.title ?? '', inc.location ?? '', inc.description ?? '']
+        .map((s) => s.trim().toLowerCase().replace(/\s+/g, ' '))
+        .join('|')
+      const key = kind === 'closure' && inc.group ? inc.group : `solo-${dedupeKey}`
+      const existing = clusters.get(key)
+      if (!existing) {
+        clusters.set(key, [inc])
+      } else if (kind === 'closure' && inc.group) {
+        clusters.set(key, [...existing, inc])
+      }
     } else if (kind === 'low' && updated != null && updated > STALE_NOTICE_DAYS) {
       hiddenStale++
     } else {

@@ -72,20 +72,20 @@ export function CameraModal() {
           
           {/* Metadata overlays */}
           <div className="absolute top-4 left-4 flex flex-col gap-1">
-            <div className="bg-onyx-black/60 px-2 py-1 rounded-sm border border-white/10">
+            <div className="bg-onyx-black/60 px-2 py-1 border border-white/10">
                <span className="font-mono text-[11px] text-amber-gold">
                 LIVE FEED • {selectedCam.dist_km != null ? `${selectedCam.dist_km}km` : 'Range N/A'}
                </span>
             </div>
             {selectedCam.road && (
-              <div className="bg-onyx-black/60 px-2 py-1 rounded-sm border border-white/10 w-fit">
+              <div className="bg-onyx-black/60 px-2 py-1 border border-white/10 w-fit">
                 <span className="font-mono text-[11px] text-on-surface-variant uppercase">{selectedCam.road}</span>
               </div>
             )}
           </div>
 
           <div className="absolute bottom-4 right-4">
-            <div className="bg-onyx-black/40 backdrop-blur-xs px-2 py-1 rounded-sm border border-white/5">
+            <div className="bg-onyx-black/40 backdrop-blur-xs px-2 py-1 border border-white/5">
                <span className="font-mono text-[11px] text-white/40 uppercase">
                  {ldiMode ? 'Last Daylight Image' : 'Current Conditions'}
                </span>

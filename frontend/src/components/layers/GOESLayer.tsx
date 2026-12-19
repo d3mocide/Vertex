@@ -26,8 +26,8 @@ const GOES_WMS_PARAMS = [
   'format=image/png',
   'transparent=true',
   'crs=EPSG:3857',
-  'width=256',
-  'height=256',
+  'width=512',
+  'height=512',
   'bbox={bbox-epsg-3857}',
 ].join('&')
 
@@ -40,17 +40,21 @@ export function GOESLayer({ map, visible }: Props) {
     if (!isVisible) return
 
     if (!map.getSource(SRC_GOES)) {
+      const beforeId = map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id
       map.addSource(SRC_GOES, {
         type: 'raster',
         tiles: [`${GOES_WMS_PROXY}?${GOES_WMS_PARAMS}`],
         tileSize: 256,
       })
-      map.addLayer({
-        id: LYR_GOES,
-        type: 'raster',
-        source: SRC_GOES,
-        paint: { 'raster-opacity': 0.55 },
-      })
+      map.addLayer(
+        {
+          id: LYR_GOES,
+          type: 'raster',
+          source: SRC_GOES,
+          paint: { 'raster-opacity': 0.5 },
+        },
+        beforeId,
+      )
     }
 
     try {

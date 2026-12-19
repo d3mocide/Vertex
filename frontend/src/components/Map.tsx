@@ -18,6 +18,7 @@ import { MapOverlay }           from './MapOverlay'
 import { installDeckTerrainCompat } from '../layers/deckTerrainCompat'
 import { useWebSocket }  from '../hooks/useWebSocket'
 import { useRegions }    from '../hooks/useRegions'
+import { useContractAvailable } from '../hooks/useCapabilities'
 import { RegionLayer }      from './layers/RegionLayer'
 import { MeshLinksLayer }   from './layers/MeshLinksLayer'
 import { installMapStylePriority } from '../layers/mapStylePriority'
@@ -164,6 +165,8 @@ function MapInstance({ regions, initialView, onContextLost }: MapInstanceProps) 
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [lost, setLost] = useState(false)
+  const hasFireDanger = useContractAvailable('fire.danger')
+  const hasOutages = useContractAvailable('outages.areas')
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -307,8 +310,8 @@ function MapInstance({ regions, initialView, onContextLost }: MapInstanceProps) 
           <LightningDensityLayer map={map} />
           <SmokeLayer            map={map} />
           <GOESLayer             map={map} />
-          <FireDangerLayer       map={map} />
-          <OutagesLayer          map={map} />
+          {hasFireDanger && <FireDangerLayer map={map} />}
+          {hasOutages && <OutagesLayer map={map} />}
           <FirePerimeterLayer    map={map} />
           <GeofenceLayer         map={map} />
           <CustomLayersLayer     map={map} />

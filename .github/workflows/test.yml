@@ -113,6 +113,9 @@ jobs:
       - name: Icon font subset covers the icons in use
         run: python3 ../scripts/subset_icons.py --check
 
+      - name: Built-in map layers are documented in Help
+        run: python3 ../scripts/check_layer_docs.py
+
   env-example:
     name: .env.example matches the code
     runs-on: ubuntu-latest

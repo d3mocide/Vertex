@@ -7,6 +7,102 @@ import { authHeaders } from '../../auth'
 import { PageHeader, StatusDot, Chip, ChipRow } from '../common/Page'
 import { ALERT_LABEL, ROLE_META, ROLE_ORDER, roleMeta } from '../../aircraftRoles'
 import { ensureKnownStyleImages, KNOWN_STYLE_IMAGE_FALLBACKS } from '../Map'
+import { flyMapTo } from '../mapViewport'
+import { MapErrorBoundary } from '../MapErrorBoundary'
+import { getDistanceMeters } from '../../layers/geoUtils'
+
+const CLOSE_RANGE_KM = 15
+
+interface FenceZone {
+  id: number
+  name: string
+  active: boolean
+  zone_type: string
+  geofence_shape?: 'polygon' | 'circle'
+  center_lat?: number | null
+  center_lon?: number | null
+  radius_m?: number | null
+  geojson_polygon?: { type?: string; coordinates?: unknown } | null
+}
+
+function pointInRing(lon: number, lat: number, ring: number[][]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1]
+    const xj = ring[j][0], yj = ring[j][1]
+    const intersect = ((yi > lat) !== (yj > lat)) && (lon < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi)
+    if (intersect) inside = !inside
+  }
+  return inside
+}
+
+function pointInFence(lon: number, lat: number, f: FenceZone): boolean {
+  if (!f.active) return false
+  if (f.geofence_shape === 'circle' && f.center_lat != null && f.center_lon != null && f.radius_m != null) {
+    return getDistanceMeters(f.center_lon, f.center_lat, lon, lat) <= f.radius_m
+  }
+  const gj = f.geojson_polygon
+  if (!gj?.coordinates) return false
+  if (gj.type === 'Polygon') {
+    const rings = gj.coordinates as number[][][]
+    return rings.length > 0 && pointInRing(lon, lat, rings[0])
+  }
+  if (gj.type === 'MultiPolygon') {
+    const polys = gj.coordinates as number[][][][]
+    return polys.some((rings) => rings.length > 0 && pointInRing(lon, lat, rings[0]))
+  }
+  return false
+}
+
+/** Detect circling / orbiting aircraft from ordered trail or live track points. */
+function detectOrbit(points: { lat: number; lon: number }[]): { orbiting: boolean; turns: number } {
+  if (points.length < 6) return { orbiting: false, turns: 0 }
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity
+  for (const p of points) {
+    if (p.lat < minLat) minLat = p.lat
+    if (p.lat > maxLat) maxLat = p.lat
+    if (p.lon < minLon) minLon = p.lon
+    if (p.lon > maxLon) maxLon = p.lon
+  }
+  const spanKm = getDistanceMeters(minLon, minLat, maxLon, maxLat) / 1000
+  // Compact loiter envelope (0.3 km to 18 km across) avoids stationary ground jitter and long straight flights.
+  if (spanKm < 0.3 || spanKm > 18) return { orbiting: false, turns: 0 }
+
+  let prevBearing: number | null = null
+  let signedTurn = 0
+  let absTurn = 0
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const stepM = getDistanceMeters(a.lon, a.lat, b.lon, b.lat)
+    if (stepM < 80) continue
+    const dLon = (b.lon - a.lon) * Math.cos(((a.lat + b.lat) * Math.PI) / 360)
+    const dLat = b.lat - a.lat
+    const brg = (Math.atan2(dLon, dLat) * 180) / Math.PI
+    if (prevBearing != null) {
+      let delta = brg - prevBearing
+      if (delta > 180) delta -= 360
+      if (delta < -180) delta += 360
+      if (Math.abs(delta) < 120) {
+        signedTurn += delta
+        absTurn += Math.abs(delta)
+      }
+    }
+    prevBearing = brg
+  }
+  const net = Math.abs(signedTurn)
+  const orbiting = net >= 300 || absTurn >= 420
+  return { orbiting, turns: Math.max(1, Math.round(net / 360)) }
+}
+
+function entityDistKm(e: Entity | null): number | null {
+  if (!e) return null
+  if (e.distance_km != null) return e.distance_km
+  if (e.lat != null && e.lon != null) {
+    return getDistanceMeters(DEFAULT_CENTER[0], DEFAULT_CENTER[1], e.lon, e.lat) / 1000
+  }
+  return null
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const TIME_WINDOWS = [
@@ -139,10 +235,12 @@ function StatCard({ label, value, unit, colorClass }: {
   label: string; value: string; unit: string; colorClass: string
 }) {
   return (
-    <div className="p-2.5 border border-white/10 bg-white/5 rounded-sm">
-      <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-1">{label}</div>
-      <div className={`font-black text-sm ${colorClass} leading-none`}>{value}</div>
-      <div className="font-mono text-[11px] text-on-surface-variant/60 uppercase mt-0.5">{unit}</div>
+    <div className="px-3 py-2 border border-white/10 bg-white/4 backdrop-blur-md flex items-center justify-between gap-2 min-w-0">
+      <div className="min-w-0">
+        <div className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest truncate">{label}</div>
+        <div className="font-mono text-[10px] text-on-surface-variant/60 uppercase truncate">{unit}</div>
+      </div>
+      <div className={`font-mono font-black text-base ${colorClass} leading-none tabular-nums shrink-0`}>{value}</div>
     </div>
   )
 }
@@ -191,7 +289,7 @@ function AcarsMessageRow({ msg }: { msg: AcarsMessage }) {
         onClick={() => hasText && setExpanded(e => !e)}
       >
         <div className="flex flex-col items-center shrink-0 mt-0.5">
-          <span className="font-mono text-[11px] text-cyan-adsb/70 uppercase bg-cyan-adsb/10 px-1 rounded-sm leading-tight">
+          <span className="font-mono text-[11px] text-cyan-adsb/70 uppercase bg-cyan-adsb/10 px-1 leading-tight">
             {msg.label || '??'}
           </span>
           <span className="font-mono text-[11px] text-on-surface-variant/50 mt-0.5 leading-none">{msg.freq}</span>
@@ -210,7 +308,7 @@ function AcarsMessageRow({ msg }: { msg: AcarsMessage }) {
             <div className="font-mono text-[11px] text-on-surface/60 truncate mt-0.5">{msg.msg_text}</div>
           )}
           {expanded && (
-            <pre className="font-mono text-[11px] text-on-surface/80 whitespace-pre-wrap break-all mt-1 bg-white/5 rounded-sm p-1.5">
+            <pre className="font-mono text-[11px] text-on-surface/80 whitespace-pre-wrap break-all mt-1 bg-white/5 p-1.5">
               {msg.msg_text}
             </pre>
           )}
@@ -229,7 +327,7 @@ function AcarsMessageRow({ msg }: { msg: AcarsMessage }) {
 }
 
 function AircraftRow({
-  entityId, displayName, liveEntity, isSelected, lastSeen, hasAcars, role, alert, onClick,
+  entityId, displayName, liveEntity, isSelected, lastSeen, hasAcars, role, alert, isOrbiting, zoneLabel, onClick,
 }: {
   entityId:    string
   displayName: string
@@ -239,6 +337,8 @@ function AircraftRow({
   hasAcars:    boolean
   role?:       string
   alert?:      string
+  isOrbiting?: boolean
+  zoneLabel?:  string
   onClick:     () => void
 }) {
   const meta = roleMeta(role)
@@ -293,9 +393,25 @@ function AircraftRow({
             {hasAcars && reg && (
               <span
                 title={`ACARS data available for ${reg}`}
-                className="font-mono text-[11px] uppercase tracking-widest px-1 py-px rounded-sm bg-cyan-adsb/15 text-cyan-adsb/80 border border-cyan-adsb/20 leading-tight shrink-0"
+                className="font-mono text-[11px] uppercase tracking-widest px-1 py-px bg-cyan-adsb/15 text-cyan-adsb/80 border border-cyan-adsb/20 leading-tight shrink-0"
               >
                 ACARS
+              </span>
+            )}
+            {isOrbiting && (
+              <span
+                title="Circling / orbiting track detected"
+                className="font-mono text-[10px] font-bold uppercase tracking-wider px-1 py-px border border-amber-p25 text-amber-p25 bg-amber-p25/10 leading-tight shrink-0"
+              >
+                ORBIT
+              </span>
+            )}
+            {zoneLabel && (
+              <span
+                title={`Inside monitored zone: ${zoneLabel}`}
+                className="font-mono text-[10px] font-bold uppercase tracking-wider px-1 py-px border border-lime-rf/60 text-lime-rf bg-lime-rf/10 leading-tight shrink-0 truncate max-w-[90px]"
+              >
+                {zoneLabel}
               </span>
             )}
           </div>
@@ -490,7 +606,7 @@ function FlightMiniMap({ trailPoints, entity }: {
   const isEmpty = trailPoints.length === 0 && !entity
 
   return (
-    <div className="relative w-full h-full bg-onyx-deep/60 rounded-sm overflow-hidden border border-white/5 shadow-inner">
+    <div className="relative w-full h-full bg-onyx-deep/60 overflow-hidden border border-white/5 shadow-inner">
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Bottom vignette */}
@@ -499,7 +615,7 @@ function FlightMiniMap({ trailPoints, entity }: {
       {/* Track point counter */}
       {!isEmpty && (
         <div className="absolute bottom-2 left-2 pointer-events-none">
-          <span className="font-mono text-[11px] text-on-surface-variant/60 uppercase tracking-widest bg-onyx-black/60 px-1.5 py-0.5 rounded-sm">
+          <span className="font-mono text-[11px] text-on-surface-variant/60 uppercase tracking-widest bg-onyx-black/60 px-1.5 py-0.5 ">
             {trailPoints.length > 0 ? `${trailPoints.length} pts` : 'live position'}
           </span>
         </div>
@@ -518,7 +634,7 @@ function FlightMiniMap({ trailPoints, entity }: {
 
 // ─── Main Panel ───────────────────────────────────────────────────────────────
 export function FlightLogPanel() {
-  const { entities, selectedEntityId, selectEntity, acarsMessages } = useCivicPick('entities', 'selectedEntityId', 'selectEntity', 'acarsMessages')
+  const { entities, selectedEntityId, selectEntity, acarsMessages, setActiveTab } = useCivicPick('entities', 'selectedEntityId', 'selectEntity', 'acarsMessages', 'setActiveTab')
 
   const [timeWindow,     setTimeWindow]     = useState(60)
   const [search,         setSearch]         = useState('')
@@ -760,24 +876,82 @@ export function FlightLogPanel() {
     return () => clearInterval(id)
   }, [updateHz])
 
-  // Live mode: sync immediately on every allFlights change
+  // Live mode, initial hydration, or time-window change: sync immediately so
+  // the list never sits empty for 5 s waiting for the throttle interval.
   useEffect(() => {
-    if (updateHz === 0) setDisplayFlights([...allFlights])
-  }, [allFlights, updateHz])
+    if (updateHz === 0 || (displayFlights.length === 0 && allFlights.length > 0)) {
+      setDisplayFlights([...allFlights])
+    }
+  }, [allFlights, updateHz, displayFlights.length])
 
-  // How many of each notable kind are in the current list (drives the role chips).
+  useEffect(() => {
+    setDisplayFlights([...allFlightsRef.current])
+  }, [timeWindow, replayFlights])
+
+  // Accumulate recent live positions per aircraft for real-time circling / orbiting detection (Plane-Fence).
+  const liveTrackRef = useRef<Map<string, { lat: number; lon: number }[]>>(new Map())
+  const orbitingIds = useMemo(() => {
+    const buf = liveTrackRef.current
+    const active = new Set<string>()
+    for (const f of allFlights) {
+      const e = f.liveEntity
+      if (!e || e.lat == null || e.lon == null) continue
+      const pts = buf.get(f.entityId) ?? []
+      const last = pts[pts.length - 1]
+      if (!last || getDistanceMeters(last.lon, last.lat, e.lon, e.lat) >= 120) {
+        const next = [...pts.slice(-39), { lat: e.lat, lon: e.lon }]
+        buf.set(f.entityId, next)
+        if (detectOrbit(next).orbiting) active.add(f.entityId)
+      } else if (detectOrbit(pts).orbiting) {
+        active.add(f.entityId)
+      }
+    }
+    return active
+  }, [allFlights])
+
+  // Monitored geofences for Plane-Fence zone awareness
+  const [fences, setFences] = useState<FenceZone[]>([])
+  useEffect(() => {
+    let cancelled = false
+    fetch(`${API_BASE}/geofences`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => { if (!cancelled && Array.isArray(rows)) setFences(rows) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const flightZones = useMemo(() => {
+    const map = new Map<string, string>()
+    if (fences.length === 0) return map
+    for (const f of allFlights) {
+      const e = f.liveEntity
+      if (!e || e.lat == null || e.lon == null) continue
+      const match = fences.find((z) => pointInFence(e.lon!, e.lat!, z))
+      if (match) map.set(f.entityId, match.name)
+    }
+    return map
+  }, [allFlights, fences])
+
+  // How many of each notable kind are in the current list (drives the role + Plane-Fence chips).
   const roleCounts = useMemo(() => {
     const c: Record<string, number> = {}
     for (const f of displayFlights) {
       if (f.role) c[f.role] = (c[f.role] ?? 0) + 1
       if (f.alert) c.alert = (c.alert ?? 0) + 1
+      const d = entityDistKm(f.liveEntity)
+      if (d != null && d <= CLOSE_RANGE_KM) c.close = (c.close ?? 0) + 1
+      if (orbitingIds.has(f.entityId)) c.orbiting = (c.orbiting ?? 0) + 1
+      if (flightZones.has(f.entityId)) c.zone = (c.zone ?? 0) + 1
     }
     return c
-  }, [displayFlights])
+  }, [displayFlights, orbitingIds, flightZones])
 
   const filteredFlights = useMemo(() => {
     const byRole = roleFilter === 'all' ? displayFlights
       : roleFilter === 'alert' ? displayFlights.filter(f => f.alert)
+      : roleFilter === 'close' ? displayFlights.filter(f => { const d = entityDistKm(f.liveEntity); return d != null && d <= CLOSE_RANGE_KM })
+      : roleFilter === 'orbiting' ? displayFlights.filter(f => orbitingIds.has(f.entityId))
+      : roleFilter === 'zone' ? displayFlights.filter(f => flightZones.has(f.entityId))
       : displayFlights.filter(f => f.role === roleFilter)
     if (!search) return byRole
     const q = search.toLowerCase()
@@ -789,7 +963,22 @@ export function FlightLogPanel() {
       const icao24   = f.entityId.split(':').pop()?.toLowerCase() || ''
       return callsign.includes(q) || reg.includes(q) || type.includes(q) || operator.includes(q) || icao24.includes(q)
     })
-  }, [displayFlights, search, roleFilter])
+  }, [displayFlights, search, roleFilter, orbitingIds, flightZones])
+
+  // Auto-select the top flight on desktop when nothing is selected so the map & details open populated.
+  const autoSelectedRef = useRef(false)
+  useEffect(() => {
+    if (isMobile || selectedEntityId || autoSelectedRef.current || filteredFlights.length === 0) return
+    const best =
+      filteredFlights.find((f) => f.alert || orbitingIds.has(f.entityId)) ??
+      filteredFlights.find((f) => f.role && f.liveEntity) ??
+      filteredFlights.find((f) => f.liveEntity) ??
+      filteredFlights[0]
+    if (best) {
+      autoSelectedRef.current = true
+      selectEntity(best.entityId)
+    }
+  }, [isMobile, selectedEntityId, filteredFlights, orbitingIds, selectEntity])
 
   const mobileTotalPages = Math.max(1, Math.ceil(filteredFlights.length / MOBILE_PAGE_SIZE))
 
@@ -820,6 +1009,7 @@ export function FlightLogPanel() {
   }, [allFlights])
 
   const selectedFlightStats = useMemo(() => computeStats(trailPoints), [trailPoints])
+  const selectedOrbit = useMemo(() => detectOrbit(trailPoints), [trailPoints])
 
   const twLabel = TIME_WINDOWS.find(w => w.minutes === timeWindow)?.label ?? ''
 
@@ -849,6 +1039,7 @@ export function FlightLogPanel() {
           <StatusDot label="ADS-B" tone="accent" />
         </>}
         controls={<>
+          <span className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest">Window</span>
           {TIME_WINDOWS.map(w => (
             <Chip key={w.label} active={timeWindow === w.minutes} onClick={() => setTimeWindow(w.minutes)}
               activeClass="bg-cyan-adsb text-onyx-black border-cyan-adsb font-bold">
@@ -856,7 +1047,7 @@ export function FlightLogPanel() {
             </Chip>
           ))}
           <span className="w-px h-4 bg-white/10" aria-hidden="true" />
-          <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">Log</span>
+          <span className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest">Refresh</span>
           {UPDATE_INTERVALS.map(u => (
             <Chip key={u.label} active={updateHz === u.ms} onClick={() => setUpdateHz(u.ms)}>
               {u.label}
@@ -865,12 +1056,37 @@ export function FlightLogPanel() {
         </>}
       />
 
-      {/* ── Notable aircraft: only shown once something notable has been seen ── */}
-      {Object.keys(roleCounts).length > 0 && (
+      {/* ── Airspace / Plane-Fence & Notable filter strip ── */}
+      {displayFlights.length > 0 && (
         <div className="px-4 py-2 border-b border-white/5 bg-onyx-deep/40">
           <ChipRow>
-            <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">Notable</span>
-            <Chip active={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>All</Chip>
+            <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">Airspace</span>
+            <Chip active={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>
+              All <span className="opacity-70">{displayFlights.length}</span>
+            </Chip>
+            <Chip
+              active={roleFilter === 'close'}
+              onClick={() => setRoleFilter(roleFilter === 'close' ? 'all' : 'close')}
+              activeClass="border-cyan-adsb text-cyan-adsb bg-cyan-adsb/10 font-bold"
+            >
+              Close ≤{CLOSE_RANGE_KM}km <span className="opacity-70">{roleCounts.close ?? 0}</span>
+            </Chip>
+            <Chip
+              active={roleFilter === 'orbiting'}
+              onClick={() => setRoleFilter(roleFilter === 'orbiting' ? 'all' : 'orbiting')}
+              activeClass="border-amber-p25 text-amber-p25 bg-amber-p25/10 font-bold"
+            >
+              Orbiting <span className="opacity-70">{roleCounts.orbiting ?? 0}</span>
+            </Chip>
+            {fences.length > 0 && (
+              <Chip
+                active={roleFilter === 'zone'}
+                onClick={() => setRoleFilter(roleFilter === 'zone' ? 'all' : 'zone')}
+                activeClass="border-lime-rf text-lime-rf bg-lime-rf/10 font-bold"
+              >
+                In Zone <span className="opacity-70">{roleCounts.zone ?? 0}</span>
+              </Chip>
+            )}
             {roleCounts.alert > 0 && (
               <Chip active={roleFilter === 'alert'} onClick={() => setRoleFilter(roleFilter === 'alert' ? 'all' : 'alert')}
                 activeClass="border-red-emergency text-red-emergency bg-red-emergency/10 font-bold">
@@ -916,8 +1132,10 @@ export function FlightLogPanel() {
                   </button>
                 )}
               </div>
-              <div className="h-64 sm:h-80 w-full rounded-sm overflow-hidden">
-                <FlightMiniMap trailPoints={trailPoints} entity={detailEntity} />
+              <div className="h-64 sm:h-80 w-full overflow-hidden">
+                <MapErrorBoundary>
+                  <FlightMiniMap trailPoints={trailPoints} entity={detailEntity} />
+                </MapErrorBoundary>
               </div>
             </section>
 
@@ -943,7 +1161,7 @@ export function FlightLogPanel() {
             </section>
 
             {/* 3. Aircraft Log / Air Feed */}
-            <div className="flex flex-col bg-onyx-black/35 backdrop-blur-xs border border-white/10 rounded-sm overflow-hidden shrink-0 order-3">
+            <div className="flex flex-col bg-onyx-black/35 backdrop-blur-xs border border-white/10 overflow-hidden shrink-0 order-3">
               {/* Search bar */}
               <div className="px-3 py-2 border-b border-white/10 shrink-0 flex items-center gap-2 bg-white/5">
                 <span className="ms text-[14px] text-on-surface-variant">search</span>
@@ -1056,7 +1274,7 @@ export function FlightLogPanel() {
             {/* 4. Selected Aircraft Details */}
             <div className="shrink-0 order-2">
               {selectedEntityId && (detailEntity || replayFlights[selectedEntityId]) ? (
-                <section className="p-4 stack-y-4 pb-8 border border-white/10 bg-white/5 rounded-sm bg-onyx-black/35 backdrop-blur-xs">
+                <section className="p-4 stack-y-4 pb-8 border border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs">
                   <h3 className="section-heading flex items-center gap-2">
                     <span className="ms text-[14px] text-cyan-adsb">manage_search</span>
                     Selected Aircraft
@@ -1064,7 +1282,7 @@ export function FlightLogPanel() {
 
                   <div className="grid grid-cols-1 gap-4">
                     {/* Identity card */}
-                    <div className="p-3 border border-cyan-adsb/30 bg-cyan-adsb/5 rounded-sm stack-y-1.5">
+                    <div className="p-3 border border-cyan-adsb/30 bg-cyan-adsb/5 stack-y-1.5">
                       <div className="flex items-start justify-between border-b border-cyan-adsb/10 pb-2 mb-2">
                         <div>
                           <div className="font-mono text-[11px] text-cyan-adsb/70 uppercase tracking-widest mb-0.5">Callsign</div>
@@ -1090,7 +1308,7 @@ export function FlightLogPanel() {
 
                     {/* Route */}
                     {detailEntity && !!(detailEntity.identity?.['origin'] || detailEntity.identity?.['destination']) && (
-                      <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                      <div className="p-3 border border-white/10 bg-white/5 ">
                         <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-3">Route</div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-center flex-1 min-w-0">
@@ -1116,7 +1334,7 @@ export function FlightLogPanel() {
 
                     {/* Live position */}
                     {detailEntity && (
-                      <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                      <div className="p-3 border border-white/10 bg-white/5 ">
                         <div className="flex items-center gap-2 mb-2">
                           <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">Live Position</div>
                           {entities[selectedEntityId] && (
@@ -1139,7 +1357,7 @@ export function FlightLogPanel() {
                     )}
 
                     {/* Flight statistics */}
-                    <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                    <div className="p-3 border border-white/10 bg-white/5 ">
                       <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-2 flex items-center gap-2">
                         Flight Statistics
                         <span className="text-amber-gold/60 text-[11px]">({twLabel})</span>
@@ -1175,7 +1393,7 @@ export function FlightLogPanel() {
                   </div>
 
                   {/* ACARS messages */}
-                  <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                  <div className="p-3 border border-white/10 bg-white/5 ">
                     <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-2 flex items-center gap-2">
                       <span className="ms text-[13px] text-cyan-adsb/70">message</span>
                       ACARS Messages
@@ -1190,7 +1408,7 @@ export function FlightLogPanel() {
                       )}
                     </div>
                     {mergedAcars.length > 0 ? (
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
+                      <div className="border border-white/5 overflow-hidden">
                         {mergedAcars.map((m, i) => (
                           <AcarsMessageRow key={m.id ?? `${m.ts}-${i}`} msg={m} />
                         ))}
@@ -1207,7 +1425,7 @@ export function FlightLogPanel() {
                   </div>
                 </section>
               ) : selectedEntityId ? (
-                <div className="flex flex-col items-center justify-center gap-2 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 rounded-sm bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
+                <div className="flex flex-col items-center justify-center gap-2 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
                   <span className="ms text-3xl animate-pulse">radar</span>
                   <span className="text-[11px] uppercase tracking-widest font-mono text-center">Loading aircraft data…</span>
                 </div>
@@ -1215,32 +1433,27 @@ export function FlightLogPanel() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 p-2 sm:p-4 lg:p-6 items-stretch lg:items-start w-full">
-            {/* ── Left Column: Traffic Summary & Aircraft Log ── */}
-            <div className="w-full lg:w-[380px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-white/10 bg-onyx-black/10 lg:h-full overflow-hidden">
-              {/* ── Traffic Summary ── */}
-              <section className="p-4 border-b border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs shrink-0">
-                <h3 className="section-heading mb-3 flex items-center gap-2">
-                  <span className="ms text-[14px] text-cyan-adsb">analytics</span>
-                  Traffic Summary
-                  <span className="ml-auto font-mono text-[11px] text-on-surface-variant">{twLabel} window</span>
-                </h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <StatCard label="Total Observed"  value={String(summaryStats.total)}     unit="aircraft" colorClass="text-cyan-adsb"  />
-                  <StatCard label="Currently Live"  value={String(summaryStats.liveCount)} unit="airborne" colorClass="text-green-ais"  />
-                  <StatCard label="Avg Altitude"
-                    value={summaryStats.avgAlt != null ? summaryStats.avgAlt.toLocaleString() : '--'}
-                    unit="ft MSL" colorClass="text-amber-gold"
-                  />
-                  <StatCard label="Peak Altitude"
-                    value={summaryStats.maxAlt != null ? summaryStats.maxAlt.toLocaleString() : '--'}
-                    unit="ft MSL" colorClass="text-amber-gold"
-                  />
-                </div>
-              </section>
+          <div className="flex flex-col flex-1 min-h-0 w-full overflow-hidden">
+            {/* ── Compact Horizontal Traffic Summary Strip (un-crushes the aircraft list below) ── */}
+            <div className="grid grid-cols-5 gap-2 px-4 lg:px-6 pt-3 pb-2 shrink-0">
+              <StatCard label={`Observed (${twLabel})`} value={String(summaryStats.total)}     unit="aircraft" colorClass="text-cyan-adsb"  />
+              <StatCard label="Currently Live"          value={String(summaryStats.liveCount)} unit="airborne" colorClass="text-green-ais"  />
+              <StatCard label={`Close ≤${CLOSE_RANGE_KM}km`} value={String(roleCounts.close ?? 0)} unit="nearby" colorClass="text-cyan-adsb" />
+              <StatCard label="Avg Altitude"
+                value={summaryStats.avgAlt != null ? summaryStats.avgAlt.toLocaleString() : '--'}
+                unit="ft MSL" colorClass="text-amber-gold"
+              />
+              <StatCard label="Peak Altitude"
+                value={summaryStats.maxAlt != null ? summaryStats.maxAlt.toLocaleString() : '--'}
+                unit="ft MSL" colorClass="text-amber-gold"
+              />
+            </div>
 
+            <div className="flex flex-1 min-h-0 gap-6 px-4 lg:px-6 pb-4 pt-1 overflow-hidden">
+            {/* ── Left Column: Full-Height Aircraft Log ── */}
+            <div className="w-[380px] shrink-0 flex flex-col border border-white/10 bg-onyx-black/35 backdrop-blur-xs h-full overflow-hidden">
               {/* ── Aircraft Log ── */}
-              <div className="flex-1 min-h-0 flex flex-col bg-onyx-black/35 backdrop-blur-xs">
+              <div className="flex-1 min-h-0 flex flex-col">
                 {/* Search bar */}
                 <div className="px-3 py-2 border-b border-white/10 shrink-0 flex items-center gap-2 bg-white/5">
                   <span className="ms text-[14px] text-on-surface-variant">search</span>
@@ -1293,6 +1506,8 @@ export function FlightLogPanel() {
                           hasAcars={hasAcars}
                           role={f.role}
                           alert={f.alert}
+                          isOrbiting={orbitingIds.has(f.entityId)}
+                          zoneLabel={flightZones.get(f.entityId)}
                           onClick={() => handleSelectFlight(f.entityId)}
                         />
                       )
@@ -1322,9 +1537,9 @@ export function FlightLogPanel() {
             </div>
 
             {/* ── Right Column: Live Map & Details ── */}
-            <div className="flex-1 min-w-0 flex flex-col lg:h-full lg:overflow-y-auto p-4 lg:p-6 gap-6 pb-6">
+            <div className="flex-1 min-w-0 flex flex-col h-full overflow-y-auto gap-4 pr-1 custom-scrollbar">
               {/* ── Live Position Map ── */}
-              <section className="border border-white/10 p-4 bg-white/5 flex flex-col gap-2 rounded-sm bg-onyx-black/35 backdrop-blur-xs shrink-0">
+              <section className="border border-white/10 p-4 bg-white/4 backdrop-blur-md flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between shrink-0">
                   <h3 className="section-heading flex items-center gap-2">
                     <span className="ms text-[14px] text-cyan-adsb">map</span>
@@ -1335,27 +1550,54 @@ export function FlightLogPanel() {
                             || selectedEntityId.split(':').pop()?.toUpperCase()
                             || 'Selected Aircraft'))
                       : 'Live Position'}
+                    {(selectedOrbit.orbiting || (selectedEntityId && orbitingIds.has(selectedEntityId))) && (
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 border border-amber-p25 bg-amber-p25/15 text-amber-p25">
+                        ORBITING{selectedOrbit.orbiting ? ` · ${selectedOrbit.turns}×` : ''}
+                      </span>
+                    )}
+                    {selectedEntityId && flightZones.has(selectedEntityId) && (
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 border border-lime-rf/60 bg-lime-rf/10 text-lime-rf">
+                        ZONE · {flightZones.get(selectedEntityId)}
+                      </span>
+                    )}
                   </h3>
-                  {selectedEntityId && (
-                    <button
-                      type="button"
-                      onClick={() => selectEntity(null)}
-                      className="text-on-surface-variant hover:text-white transition-colors"
-                      aria-label="Deselect aircraft"
-                    >
-                      <span className="ms text-[14px]">close</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {detailEntity?.lat != null && detailEntity?.lon != null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          selectEntity(detailEntity.entity_id)
+                          setActiveTab('safety')
+                          requestAnimationFrame(() => flyMapTo(detailEntity.lon!, detailEntity.lat!, 12))
+                        }}
+                        className="px-2 py-0.5 border border-white/15 hover:border-cyan-adsb font-mono text-[10px] uppercase tracking-widest text-on-surface-variant hover:text-cyan-adsb transition-colors"
+                      >
+                        Track on Map →
+                      </button>
+                    )}
+                    {selectedEntityId && (
+                      <button
+                        type="button"
+                        onClick={() => selectEntity(null)}
+                        className="text-on-surface-variant hover:text-white transition-colors"
+                        aria-label="Deselect aircraft"
+                      >
+                        <span className="ms text-[14px]">close</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="h-64 sm:h-80 lg:h-96 w-full rounded-sm overflow-hidden">
-                  <FlightMiniMap trailPoints={trailPoints} entity={detailEntity} />
+                <div className="h-60 sm:h-72 lg:h-[290px] w-full overflow-hidden">
+                  <MapErrorBoundary>
+                    <FlightMiniMap trailPoints={trailPoints} entity={detailEntity} />
+                  </MapErrorBoundary>
                 </div>
               </section>
 
               {/* ── Selected Aircraft Details ── */}
               <div className="flex-1">
                 {selectedEntityId && (detailEntity || replayFlights[selectedEntityId]) ? (
-                  <section className="p-4 stack-y-4 pb-8 border border-white/10 bg-white/5 rounded-sm bg-onyx-black/35 backdrop-blur-xs">
+                  <section className="p-4 stack-y-4 pb-8 border border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs">
                     <h3 className="section-heading flex items-center gap-2">
                       <span className="ms text-[14px] text-cyan-adsb">manage_search</span>
                       Selected Aircraft
@@ -1366,7 +1608,7 @@ export function FlightLogPanel() {
                       {/* Left Column: Identity & Route */}
                       <div className="stack-y-4">
                         {/* Identity card */}
-                        <div className="p-3 border border-cyan-adsb/30 bg-cyan-adsb/5 rounded-sm stack-y-1.5">
+                        <div className="p-3 border border-cyan-adsb/30 bg-cyan-adsb/5 stack-y-1.5">
                           <div className="flex items-start justify-between border-b border-cyan-adsb/10 pb-2 mb-2">
                             <div>
                               <div className="font-mono text-[11px] text-cyan-adsb/70 uppercase tracking-widest mb-0.5">Callsign</div>
@@ -1392,7 +1634,7 @@ export function FlightLogPanel() {
 
                         {/* Route */}
                         {detailEntity && !!(detailEntity.identity?.['origin'] || detailEntity.identity?.['destination']) && (
-                          <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                          <div className="p-3 border border-white/10 bg-white/5 ">
                             <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-3">Route</div>
                             <div className="flex items-center justify-between gap-2">
                               <div className="text-center flex-1 min-w-0">
@@ -1421,7 +1663,7 @@ export function FlightLogPanel() {
                       <div className="stack-y-4">
                         {/* Live position */}
                         {detailEntity && (
-                          <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                          <div className="p-3 border border-white/10 bg-white/5 ">
                             <div className="flex items-center gap-2 mb-2">
                               <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">Live Position</div>
                               {entities[selectedEntityId] && (
@@ -1444,7 +1686,7 @@ export function FlightLogPanel() {
                         )}
 
                         {/* Flight statistics */}
-                        <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                        <div className="p-3 border border-white/10 bg-white/5 ">
                           <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-2 flex items-center gap-2">
                             Flight Statistics
                             <span className="text-amber-gold/60 text-[11px]">({twLabel})</span>
@@ -1481,7 +1723,7 @@ export function FlightLogPanel() {
                     </div>
 
                     {/* ACARS messages (full-width below grid) */}
-                    <div className="p-3 border border-white/10 bg-white/5 rounded-sm">
+                    <div className="p-3 border border-white/10 bg-white/5 ">
                       <div className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest mb-2 flex items-center gap-2">
                         <span className="ms text-[13px] text-cyan-adsb/70">message</span>
                         ACARS Messages
@@ -1496,7 +1738,7 @@ export function FlightLogPanel() {
                         )}
                       </div>
                       {mergedAcars.length > 0 ? (
-                        <div className="border border-white/5 rounded-sm overflow-hidden">
+                        <div className="border border-white/5 overflow-hidden">
                           {mergedAcars.map((m, i) => (
                             <AcarsMessageRow key={m.id ?? `${m.ts}-${i}`} msg={m} />
                           ))}
@@ -1513,12 +1755,12 @@ export function FlightLogPanel() {
                     </div>
                   </section>
                 ) : selectedEntityId ? (
-                  <div className="flex flex-col items-center justify-center gap-2 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 rounded-sm bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
+                  <div className="flex flex-col items-center justify-center gap-2 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
                     <span className="ms text-3xl animate-pulse">radar</span>
                     <span className="text-[11px] uppercase tracking-widest font-mono text-center">Loading aircraft data…</span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-3 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 rounded-sm bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
+                  <div className="flex flex-col items-center justify-center gap-3 text-on-surface-variant/30 p-8 h-full border border-white/10 bg-white/5 bg-onyx-black/35 backdrop-blur-xs min-h-[300px]">
                     <span className="ms text-5xl">flight</span>
                     <span className="text-[11px] uppercase tracking-[0.2em] font-mono text-center leading-relaxed">
                       Select an aircraft<br />to view flight details
@@ -1526,6 +1768,7 @@ export function FlightLogPanel() {
                   </div>
                 )}
               </div>
+            </div>
             </div>
           </div>
         )}

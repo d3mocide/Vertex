@@ -9,10 +9,9 @@ const TABS: { id: NavTab; label: string; icon: string }[] = [
   { id: 'incidents',      label: 'Incidents',      icon: 'report'          },
   { id: 'infrastructure', label: 'Infrastructure', icon: 'traffic'         },
   { id: 'environment',    label: 'Environment',    icon: 'eco'             },
-  { id: 'intel',          label: 'Intel Feed',     icon: 'psychology'      },
   { id: 'comms',          label: 'Comms',          icon: 'forum'           },
   { id: 'flightlog',      label: 'Flight Log',     icon: 'flight'          },
-  { id: 'events',         label: 'Event Log',      icon: 'history'         },
+  { id: 'intel',          label: 'News',           icon: 'newspaper'       },
 ]
 
 function NotificationsDropdown({ events, onClose }: { events: SystemEvent[]; onClose: () => void }) {
@@ -72,17 +71,17 @@ export function Header({ flush = false }: { flush?: boolean } = {}) {
   return (
     <header
       className={`
-        border-b flex justify-between items-center gap-2 w-full px-3 sm:px-4 lg:px-6 h-12 lg:h-14 shrink-0
-        transition-all duration-500 relative overflow-visible z-50
+        border-b flex justify-between items-center gap-2 lg:gap-4 w-full px-3 sm:px-4 lg:px-5 h-12 lg:h-14 shrink-0
+        transition-all duration-300 relative overflow-visible z-50
         ${flush
           ? (mode === 'critical' ? 'border-red-emergency/20' : 'border-white/6')
           : mode === 'critical'
-            ? 'bg-red-emergency/5 border-red-emergency/20 backdrop-blur-md'
-            : 'bg-white/3 border-white/6 backdrop-blur-md shadow-[0_4px_30px_rgba(0,0,0,0.5)]'}
+            ? 'bg-red-emergency/10 border-red-emergency/25 backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
+            : 'bg-white/4 border-white/8 backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.5)]'}
       `}
     >
       {/* Glass reflection effect */}
-      {!flush && <div className="absolute inset-0 bg-linear-to-b from-white/5 to-transparent pointer-events-none" />}
+      {!flush && <div className="absolute inset-0 bg-linear-to-b from-white/7 to-transparent pointer-events-none" />}
 
       {/* Amber gradient underline */}
       {mode !== 'critical' && (
@@ -93,32 +92,15 @@ export function Header({ flush = false }: { flush?: boolean } = {}) {
         />
       )}
 
-      {/* Desktop navigation tabs */}
-      <nav
-        className="hidden lg:flex items-center gap-4 xl:gap-5 h-full"
-        aria-label="Main navigation"
+      {/* Brand lockup — canonical Scope mark (Direction 07) + wordmark */}
+      <button
+        type="button"
+        onClick={() => setActiveTab(window.innerWidth >= 1024 ? 'dashboard' : 'safety')}
+        className="flex items-center gap-2 lg:gap-2.5 shrink-0 select-none relative z-10 opacity-95 hover:opacity-100 transition-opacity focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
+        aria-label="Vertex home"
+        title="Return to Dashboard"
       >
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={activeTab === tab.id ? 'nav-link-active' : 'nav-link'}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-          >
-            <span
-              className="ms text-[14px] mr-1.5 leading-none hidden xl:inline"
-              aria-hidden="true"
-            >
-              {tab.icon}
-            </span>
-            {tab.label}
-          </button>
-        ))}
-      </nav>
-
-      {/* Mobile brand lockup (Scope mark + wordmark) */}
-      <div className="lg:hidden flex items-center gap-2 min-w-0 select-none">
-        <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0 text-white">
+        <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true" className="w-5 h-5 lg:w-6 lg:h-6 shrink-0 text-white">
           <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square">
             <path d="M2 8 V2 H8"/>
             <path d="M24 2 H30 V8"/>
@@ -128,22 +110,51 @@ export function Header({ flush = false }: { flush?: boolean } = {}) {
           <polygon points="16,7 25,16 16,25 7,16" fill="none" stroke="currentColor" strokeWidth="2"/>
           <rect x="14" y="14" width="4" height="4" fill="#FFB800"/>
         </svg>
-        <span className="hidden min-[380px]:inline font-black text-[11px] tracking-[0.2em] uppercase text-amber-gold leading-none truncate">
+        <span className="hidden min-[380px]:inline lg:hidden font-black text-[11px] tracking-[0.2em] uppercase text-amber-gold leading-none">
           VERTEX
         </span>
-      </div>
+        <span className="hidden lg:inline text-[15px] font-black tracking-wider text-white uppercase leading-none">
+          VERTEX
+        </span>
+      </button>
 
-      {/* Mobile conditions summary (replaces the separate env strip) */}
+      {/* Desktop navigation tabs — single-line, horizontally scrollable if viewport narrows */}
+      <nav
+        className="hidden lg:flex items-center gap-2.5 xl:gap-3 2xl:gap-4 h-full min-w-0 flex-1 overflow-x-auto no-scrollbar relative z-10 border-l border-white/10 pl-3 2xl:pl-4"
+        aria-label="Main navigation"
+      >
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`${activeTab === tab.id ? 'nav-link-active' : 'nav-link'} whitespace-nowrap shrink-0`}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+          >
+            <span
+              className="ms text-[14px] mr-1 2xl:mr-1.5 leading-none hidden xl:inline"
+              aria-hidden="true"
+            >
+              {tab.icon}
+            </span>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* Mobile conditions summary */}
       <div className="lg:hidden flex-1 min-w-0 flex justify-center relative z-10">
-        <EnvChips />
+        <EnvChips variant="mobile" />
       </div>
 
       {/* Right controls */}
-      <div className="flex items-center gap-1 sm:gap-2 text-on-surface-variant relative z-10">
-
+      <div className="flex items-center gap-1.5 sm:gap-2 text-on-surface-variant relative z-10 shrink-0">
+        {/* Desktop compact environmental readout chip (replaces EnvBar) */}
+        <div className="hidden lg:flex items-center mr-1">
+          <EnvChips variant="desktop" />
+        </div>
 
         {/* Icon buttons */}
-        <div className="flex items-center gap-1 sm:gap-2 text-on-surface-variant">
+        <div className="flex items-center gap-1 sm:gap-1.5 text-on-surface-variant">
           <div className="relative" ref={notifRef}>
             <button
               onClick={() => setNotificationsOpen((o) => !o)}
@@ -162,12 +173,11 @@ export function Header({ flush = false }: { flush?: boolean } = {}) {
           </div>
           <button
             onClick={() => setWallMode(true)}
-            className="hidden lg:flex items-center gap-1 border border-amber-gold/35 px-2 py-1 text-[10px] font-mono font-bold uppercase tracking-widest text-amber-gold hover:bg-amber-gold hover:text-onyx-black transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
+            className="hidden lg:block hover:text-amber-gold transition-colors p-2 lg:p-1 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
             aria-label="Wall Display Mode"
-            title="Open passive Wall Display mode (Esc to exit)"
+            title="Wall Display mode (Esc to exit)"
           >
-            <span className="ms text-[15px] leading-none" aria-hidden="true">fullscreen</span>
-            <span className="hidden xl:inline">Wall</span>
+            <span className="ms text-[18px]">fullscreen</span>
           </button>
           <button
             onClick={() => exportDashboardSnapshot()}

@@ -9,6 +9,7 @@ import { AprsOverview } from './entity/AprsOverview'
 import { StreamGaugeOverview } from './entity/StreamGaugeOverview'
 import { TrainOverview } from './entity/TrainOverview'
 import { RfSensorOverview } from './entity/RfSensorOverview'
+import { SatelliteOverview } from './entity/SatelliteOverview'
 import { GenericOverview } from './entity/GenericOverview'
 
 interface MeshNeighbor {
@@ -66,6 +67,13 @@ export function EntityDetail() {
   } = useCivicPick('entities', 'airports', 'selectedEntityId', 'selectEntity', 'entityMissionTags', 'setEntityMissionTags', 'addEntityMissionTag', 'removeEntityMissionTag')
   const { meshLinks, meshStatus } = useCivicPick('meshLinks', 'meshStatus')
   const entity = selectedEntityId ? entities[selectedEntityId] : null
+
+  useEffect(() => {
+    if (!selectedEntityId) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') selectEntity(null) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [selectedEntityId, selectEntity])
 
   // Fetch trail for sparklines (aircraft only)
   const [trail, setTrail] = useState<{ altitude?: number | null; speed?: number | null }[]>([])
@@ -209,7 +217,7 @@ export function EntityDetail() {
 
   return (
     <aside
-      className="absolute top-0 lg:top-28 left-0 lg:left-auto right-0 lg:right-4 hud-panel w-full lg:w-80 z-60 flex flex-col max-h-[55vh] lg:max-h-[calc(100vh-8rem)]"
+      className="absolute top-0 lg:top-3 left-0 lg:left-auto right-0 lg:right-4 hud-panel w-full lg:w-80 z-60 flex flex-col max-h-[55vh] lg:max-h-[calc(100%-1.5rem)]"
       aria-label={`Entity detail: ${entity.display_name ?? entity.entity_id}`}
       role="complementary"
     >
@@ -279,6 +287,8 @@ export function EntityDetail() {
               <StreamGaugeOverview entity={entity} getIdentity={getIdentity} />
             ) : entity.entity_type === 'rf_sensor' ? (
               <RfSensorOverview entity={entity} getIdentity={getIdentity} />
+            ) : entity.entity_type === 'satellite' ? (
+              <SatelliteOverview entity={entity} getIdentity={getIdentity} />
             ) : (
               <GenericOverview entity={entity} getIdentity={getIdentity} />
             )}
@@ -413,7 +423,7 @@ export function EntityDetail() {
                       <span className="ms text-[14px]">flight_takeoff</span>
                       <span className="label-caps text-[11px]">Origin METAR ({origin})</span>
                     </div>
-                    <div className="bg-onyx-deep border border-white/10 p-2 font-mono text-[11px] text-[#00ffcc] leading-relaxed whitespace-pre-wrap wrap-break-word rounded-sm shadow-inner">
+                    <div className="bg-onyx-deep border border-white/10 p-2 font-mono text-[11px] text-[#00ffcc] leading-relaxed whitespace-pre-wrap wrap-break-word shadow-inner">
                       &gt; {originWx}
                     </div>
                   </div>
@@ -425,7 +435,7 @@ export function EntityDetail() {
                       <span className="ms text-[14px]">flight_land</span>
                       <span className="label-caps text-[11px]">Destination METAR ({destination})</span>
                     </div>
-                    <div className="bg-onyx-deep border border-white/10 p-2 font-mono text-[11px] text-[#00ffcc] leading-relaxed whitespace-pre-wrap wrap-break-word rounded-sm shadow-inner">
+                    <div className="bg-onyx-deep border border-white/10 p-2 font-mono text-[11px] text-[#00ffcc] leading-relaxed whitespace-pre-wrap wrap-break-word shadow-inner">
                       &gt; {destinationWx}
                     </div>
                   </div>
@@ -445,7 +455,7 @@ export function EntityDetail() {
                   {entity.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="font-mono text-[11px] uppercase tracking-widest px-1.5 py-0.5 bg-amber-gold-muted/40 text-amber-gold-dim rounded-sm"
+                      className="font-mono text-[11px] uppercase tracking-widest px-1.5 py-0.5 bg-amber-gold-muted/40 text-amber-gold-dim "
                     >
                       {tag}
                     </span>
@@ -465,7 +475,7 @@ export function EntityDetail() {
                   {missionTags.map((t) => (
                     <div 
                       key={t.id} 
-                      className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm"
+                      className="flex items-center gap-1 px-1.5 py-0.5 "
                       style={{ backgroundColor: `${t.color}15`, border: `1px solid ${t.color}40` }}
                     >
                       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: t.color }}></span>
@@ -485,11 +495,11 @@ export function EntityDetail() {
               )}
 
               {/* Tag Editor */}
-              <div className="stack-y-2 bg-white/5 p-2 border border-white/10 rounded-sm">
+              <div className="stack-y-2 bg-white/5 p-2 border border-white/10 ">
                 <div className="flex gap-1 relative">
                   <button 
                     onClick={() => setShowColorPicker(!showColorPicker)}
-                    className="w-6 h-6 shrink-0 flex items-center justify-center border border-white/20 rounded-sm hover:bg-white/10 transition-colors"
+                    className="w-6 h-6 shrink-0 flex items-center justify-center border border-white/20 hover:bg-white/10 transition-colors"
                     aria-label="Pick color"
                   >
                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: tagColor }}></div>

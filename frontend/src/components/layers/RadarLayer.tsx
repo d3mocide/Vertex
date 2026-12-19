@@ -26,6 +26,10 @@ function tileUrl(layer: string, bust: number) {
   return `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::${layer}/{z}/{x}/{y}.png?_=${bust}`
 }
 
+function firstSymbolLayerId(map: maplibregl.Map): string | undefined {
+  return map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id
+}
+
 function addRasterLayer(
   map: maplibregl.Map,
   sourceId: string,
@@ -44,14 +48,19 @@ function addRasterLayer(
     maxzoom: 11,
     attribution: '<a href="https://mesonet.agron.iastate.edu/" target="_blank">IEM NEXRAD</a>',
   })
-  map.addLayer({
-    id: layerId,
-    type: 'raster',
-    source: sourceId,
-    paint: {
-      'raster-opacity': opacity,
+  map.addLayer(
+    {
+      id: layerId,
+      type: 'raster',
+      source: sourceId,
+      paint: {
+        'raster-opacity': opacity,
+        'raster-contrast': 0.1,
+        'raster-saturation': 0.08,
+      },
     },
-  })
+    firstSymbolLayerId(map),
+  )
 }
 
 function removeRasterLayer(map: maplibregl.Map, sourceId: string, layerId: string) {
@@ -103,6 +112,7 @@ export function RadarLayer({ map, forceVisible }: Props) {
   // ── All hooks must be called unconditionally (Rules of Hooks) ──────────────
   const radarVisible = useCivicStore((s) => s.radarVisible)
   const radarOpacity = useCivicStore((s) => s.radarOpacity)
+  const isVisible = forceVisible !== undefined ? forceVisible : radarVisible
   // Keep a stable ref to opacity so the refresh interval always uses the
   // current value without being a dependency that restarts the timer.
   const opacityRef = useRef(radarOpacity)
@@ -113,7 +123,7 @@ export function RadarLayer({ map, forceVisible }: Props) {
   // Mount/unmount the layer + refresh every RADAR_REFRESH_MS
   useEffect(() => {
     if (!map || typeof map.getLayer !== 'function') return
-    if (!forceVisible && !radarVisible) return
+    if (!isVisible) return
 
     const cancelCrossfade = () => {
       if (crossfadeRafRef.current != null) {
@@ -173,7 +183,7 @@ export function RadarLayer({ map, forceVisible }: Props) {
         removeRasterLayer(map, SRC_WIDE, LAYER_WIDE)
       }
     }
-  }, [map, radarVisible, forceVisible])
+  }, [map, isVisible])
 
   // Opacity-only updates — preserve current blend position while updating alpha.
   useEffect(() => {

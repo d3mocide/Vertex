@@ -69,19 +69,23 @@ export interface Stat {
   active?: boolean
 }
 
-/** At-a-glance numbers: 2 across on phones, up to 4 on desktop. */
+/** Compact at-a-glance telemetry strip: 2 across on phones, up to 4 on desktop. */
 export function StatTiles({ items, className = '' }: { items: Stat[]; className?: string }) {
   return (
     <div className={`grid grid-cols-2 ${items.length >= 4 ? 'lg:grid-cols-4' : items.length === 3 ? 'lg:grid-cols-3' : ''} gap-2 ${className}`}>
       {items.map((s) => {
         const body = (
-          <>
-            <div className={`font-mono text-[22px] lg:text-[24px] leading-none ${TONE_TEXT[s.tone ?? 'default']}`}>{s.value}</div>
-            <div className="label-caps mt-1.5">{s.label}</div>
-            {s.hint && <div className="text-[12px] text-on-surface-variant mt-1 leading-snug">{s.hint}</div>}
-          </>
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0">
+              <div className="label-caps truncate">{s.label}</div>
+              {s.hint && <div className="text-[11px] text-on-surface-variant mt-0.5 truncate">{s.hint}</div>}
+            </div>
+            <div className={`font-mono text-[22px] lg:text-[24px] font-bold leading-none tabular-nums shrink-0 ${TONE_TEXT[s.tone ?? 'default']}`}>
+              {s.value}
+            </div>
+          </div>
         )
-        const cls = `text-left p-3 border bg-surface-container/60 ${s.active ? 'border-amber-gold' : 'border-white/10'}`
+        const cls = `text-left px-3.5 py-2.5 border bg-white/4 backdrop-blur-md ${s.active ? 'border-amber-gold' : 'border-white/10'}`
         return s.onClick ? (
           <button key={s.label} type="button" onClick={s.onClick} aria-pressed={s.active} className={`${cls} hover:border-amber-gold/60 transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold`}>
             {body}
