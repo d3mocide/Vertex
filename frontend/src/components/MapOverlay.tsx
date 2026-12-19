@@ -11,7 +11,8 @@ import { buildEntityLayers } from '../layers/buildEntityLayers'
 import { terrainVersion } from '../layers/terrainElevation'
 import { meshPassesFacets } from '../entityFacets'
 import { buildTrailLayers } from '../layers/buildTrailLayers'
-import { buildCameraLayer } from '../layers/buildCameraLayer'
+import { buildCameraLayers, type CameraCluster } from '../layers/buildCameraLayer'
+import { useContractAvailable } from '../hooks/useCapabilities'
 import { buildEventLayers } from '../layers/buildEventLayers'
 import { buildAnnotationLayers } from '../layers/AnnotationLayer'
 import { buildGeofenceLayers, type GeofenceItem } from '../layers/buildGeofenceLayers'
@@ -20,7 +21,7 @@ import { buildCustomLayers } from '../layers/buildCustomLayers'
 import { buildLightningLayer } from '../layers/buildLightningLayer'
 import { buildNwrAreaLayers } from '../layers/buildNwrAreaLayer'
 import { buildStreamGaugeLayers, type StreamGaugePoint } from '../layers/buildStreamGaugeLayer'
-import { buildMeshNodeLayers, type MeshNodePoint } from '../layers/buildMeshNodeLayer'
+import { buildMeshNodeLayers, type MeshNodePoint, type MeshNodeCluster } from '../layers/buildMeshNodeLayer'
 import { buildDispatchLayers } from '../layers/buildDispatchLayer'
 import { buildReplayTracks } from '../layers/replayTracks'
 import type { RadioIncident, TransitRouteDetail } from '../storeTypes'
@@ -33,6 +34,7 @@ import { smoothTransitPosition, type TransitMotionState } from '../layers/transi
 import { projectTransit, type TransitProjectionState } from '../layers/transitProjection'
 import { buildTransitRouteLayers, type TransitRoute } from '../layers/transitRouteLayer'
 import { browseBounds, buildTransitBrowseLayers } from '../layers/transitBrowseLayer'
+import type { TransitCluster } from '../layers/transitCluster'
 import { DEFAULT_CENTER, OBSERVATION_RANGE_KM, API_BASE } from '../config'
 import { authHeaders } from '../auth'
 import type { LightningStrike } from '../store'
@@ -100,9 +102,10 @@ export function MapOverlay({ map }: Props) {
 
   // Keep refs in sync — no loop restart on state change
   const selectedId       = useCivicStore((s) => s.selectedEntityId)
-  const cameras          = useCivicStore((s) => s.camerasVisible ? s.cameras : EMPTY_CAMERAS)
+  const hasCameras       = useContractAvailable('traffic.cameras')
+  const cameras          = useCivicStore((s) => s.camerasVisible && hasCameras ? s.cameras : EMPTY_CAMERAS)
   const selectedCamId    = useCivicStore((s) => s.selectedCamId)
-  const camerasVisible   = useCivicStore((s) => s.camerasVisible)
+  const camerasVisible   = useCivicStore((s) => s.camerasVisible) && hasCameras
   const activeTab        = useCivicStore((s) => s.activeTab)
   const entityFilter      = useCivicStore((s) => s.entityFilter)
   const subFilters        = useCivicStore((s) => s.subFilters)
@@ -335,10 +338,11 @@ export function MapOverlay({ map }: Props) {
     // during pan & zoom), the overlay redraws in lockstep with the base map, so
     // entities stay glued to the ground. MapLibre still owns all user input.
     const overlay = new MapboxOverlay({
-      id:          'deck-overlay-canvas',  // keeps snapshotExport's canvas lookup working
-      interleaved: false,
-      parameters: { depthCompare: 'always', depthWriteEnabled: false },
-      layers:      [],
+      id:              'deck-overlay-canvas',  // keeps snapshotExport's canvas lookup working
+      interleaved:     false,
+      useDevicePixels: true,
+      parameters:      { depthCompare: 'always', depthWriteEnabled: false },
+      layers:          [],
     })
     map.addControl(overlay as unknown as maplibregl.IControl)
     deckRef.current = overlay
@@ -379,7 +383,22 @@ export function MapOverlay({ map }: Props) {
 
       if (picked?.object && picked.layer) {
         const { object, layer } = picked
-        if (layer.id.startsWith('entity-icons::')) {
+        if (layer.id.startsWith('transit-clusters::')) {
+          const c = object as TransitCluster
+          const icon = c.kind === 'rail' ? 'directions_railway' : 'directions_bus'
+          const color = c.kind === 'rail' ? 'text-amber-gold' : 'text-transit-bus'
+          const kindLabel = c.kind === 'rail' ? 'TRAINS' : 'BUSES'
+          html = `
+            <div class="map-tooltip-card">
+              <div class="map-tooltip-heading">
+                <span class="ms shrink-0 text-[16px] ${color}">${icon}</span>
+                <span class="font-mono font-bold text-on-surface uppercase tracking-wider text-[11px]">${c.count} ${kindLabel}</span>
+              </div>
+              ${c.routes.length > 0 ? `<div class="text-[11px] text-on-surface-variant font-mono">Routes: ${escHtml(c.routes.join(', '))}</div>` : ''}
+              <div class="mt-1 text-[10px] text-amber-gold font-mono uppercase tracking-wider">Click to expand</div>
+            </div>
+          `
+        } else if (layer.id.startsWith('entity-icons::')) {
           const t = object as Track
           const isTak = t.type === 'tak' || t.source.toLowerCase().includes('tak')
           if (isTak && isMobileViewport) {
@@ -445,6 +464,35 @@ export function MapOverlay({ map }: Props) {
                 <span>ID: ${escHtml(t.uid.slice(0, 8))}</span>
                 <span>${statusLabel}</span>
               </div>
+            </div>
+          `
+        } else if (layer.id === 'camera-clusters') {
+          const c = object as CameraCluster
+          html = `
+            <div class="map-tooltip-card">
+              <div class="map-tooltip-heading">
+                <span class="ms shrink-0 text-[16px] text-amber-gold">videocam</span>
+                <span class="font-mono font-bold text-on-surface uppercase tracking-wider text-[11px]">${c.count} Traffic Cameras</span>
+              </div>
+              ${c.roads.length > 0 ? `<div class="text-[11px] text-on-surface-variant font-mono">${escHtml(c.roads.join(', '))}</div>` : ''}
+              <div class="mt-1 text-[10px] text-amber-gold font-mono uppercase tracking-wider">Click to expand</div>
+            </div>
+          `
+        } else if (layer.id === 'mesh-node-clusters') {
+          const c = object as MeshNodeCluster
+          const parts = [
+            `${c.activeCount} active`,
+            c.repeaterCount > 0 ? `${c.repeaterCount} repeater${c.repeaterCount === 1 ? '' : 's'}` : null,
+          ].filter(Boolean)
+          html = `
+            <div class="map-tooltip-card">
+              <div class="map-tooltip-heading">
+                <span class="ms shrink-0 text-[16px] text-lime-rf">hub</span>
+                <span class="font-mono font-bold text-on-surface uppercase tracking-wider text-[11px]">${c.count} Mesh Nodes</span>
+              </div>
+              <div class="text-[11px] text-on-surface-variant font-mono">${escHtml(parts.join(' · '))}</div>
+              ${c.sampleNames.length > 0 ? `<div class="text-[11px] text-on-surface-variant/80 font-mono truncate">${escHtml(c.sampleNames.join(', '))}</div>` : ''}
+              <div class="mt-1 text-[10px] text-amber-gold font-mono uppercase tracking-wider">Click to expand</div>
             </div>
           `
         } else if (layer.id === 'camera-points') {
@@ -591,12 +639,21 @@ export function MapOverlay({ map }: Props) {
       if (picked.layer?.id === 'camera-points') {
         const cam = picked.object as TrafficCamera
         setSelectedCamId(cam.id)
+      } else if (picked.layer?.id === 'camera-clusters') {
+        const c = picked.object as CameraCluster | undefined
+        if (c) map.flyTo({ center: [c.lon, c.lat], zoom: c.expandZoom, duration: 380 })
+      } else if (picked.layer?.id === 'mesh-node-clusters') {
+        const c = picked.object as MeshNodeCluster | undefined
+        if (c) map.flyTo({ center: [c.lon, c.lat], zoom: c.expandZoom, duration: 380 })
       } else if (picked.layer?.id === 'dispatch-incidents') {
         const inc = picked.object as RadioIncident | undefined
         if (inc) { setFocusIncidentId(inc.id); setActiveTab('incidents') }
       } else if (picked.layer?.id === 'stream-gauge-dots') {
         const gauge = picked.object as StreamGaugePoint | undefined
         if (gauge?.entity_id) selectEntity(gauge.entity_id)
+      } else if (picked.layer?.id.startsWith('transit-clusters::')) {
+        const c = picked.object as TransitCluster | undefined
+        if (c) map.flyTo({ center: [c.lon, c.lat], zoom: c.expandZoom, duration: 380 })
       } else if (picked.layer?.id === 'mesh-node-dots') {
         const node = picked.object as MeshNodePoint | undefined
         if (node?.entity_id) selectEntity(node.entity_id)
@@ -802,7 +859,8 @@ export function MapOverlay({ map }: Props) {
       // Icon layers only change look at zoom 6 and 9: key them on the bucket so
       // a zoom animation doesn't rebuild ~1.3k mesh icons every frame.
       const zoomBucket = zoom >= 9 ? 9 : zoom >= 6 ? 6 : 0
-      const entityZoom = zoom >= 10 ? 10 : zoomBucket
+      // Include integer zoom below 12 so regional transit cluster grids track zoom cleanly.
+      const entityZoom = zoom >= 12 ? 12 : Math.floor(zoom)
       const minuteBucket = Math.floor(nowMs / 60_000)  // mesh stale styling (hours-scale threshold)
       const typeVer = typeVersionRef.current
       const tv = terrainVersion()   // overlay positions follow the terrain: rebuild groups when it changes
@@ -819,14 +877,15 @@ export function MapOverlay({ map }: Props) {
             () => buildNwrAreaLayers(nwrAreasRef.current, nowMs)),
           ...memoGroup('obsRing', [tv],
             () => buildObservationRingLayers(DEFAULT_CENTER, OBSERVATION_RANGE_KM, true)),
-          // Rebuilt only when mesh nodes change (not on every aircraft update).
-          ...memoGroup('mesh', [typeVer.mesh_node, entityFilterRef.current.mesh_node, subFiltersRef.current, zoomBucket, minuteBucket, tv],
+          // Rebuilt only when mesh nodes or cluster zoom bucket change.
+          ...memoGroup('mesh', [typeVer.mesh_node, entityFilterRef.current.mesh_node, subFiltersRef.current, entityZoom, minuteBucket, sel, tv],
             () => !entityFilterRef.current.mesh_node ? [] : timed('mesh', () => buildMeshNodeLayers(
               memo.get('meshData', [typeVer.mesh_node, subFiltersRef.current], () => Object.values(entitiesRef.current).filter(e => e.entity_type === 'mesh_node' && meshPassesFacets(e, subFiltersRef.current))),
               entityFilterRef.current.mesh_node,
               nowMs,
-              zoomBucket,
+              entityZoom,
               minuteBucket,
+              sel,
             ))),
           ...memoGroup('gauge', [typeVer.stream_gauge, gaugeFallbackRef.current, gaugesVisibleRef.current, zoomBucket, tv],
             () => {
@@ -860,9 +919,9 @@ export function MapOverlay({ map }: Props) {
           ...memoGroup('lightning', [lightningVisibleRef.current, lightningRef.current, zoomBucket,
             lightningVisibleRef.current ? Math.floor(nowMs / 100) : 0, tv],
             () => lightningVisibleRef.current ? buildLightningLayer(lightningRef.current, nowMs, zoomBucket) : []),
-          ...memoGroup('camera', [camerasVisibleRef.current, camerasRef.current, selectedCamRef.current, zoomBucket, tv],
+          ...memoGroup('camera', [camerasVisibleRef.current, camerasRef.current, selectedCamRef.current, entityZoom, tv],
             () => (camerasVisibleRef.current
-              ? [buildCameraLayer(camerasRef.current, selectedCamRef.current, zoomBucket)]
+              ? buildCameraLayers(camerasRef.current, selectedCamRef.current, entityZoom)
               : [])),
           // Draw preview intentionally omitted: AnnotationOverlay owns the
           // interactive drawing UX and already renders the preview via its

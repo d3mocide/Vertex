@@ -1,6 +1,6 @@
 import { IconLayer } from '@deck.gl/layers'
 import type { Entity } from '../store'
-import { getAtlasIcons } from './atlasIcons'
+import { getAtlasIcons, SHARP_ICON_SAMPLER } from './atlasIcons'
 import { lift, terrainVersion } from './terrainElevation'
 
 export interface StreamGaugePoint {
@@ -70,11 +70,12 @@ export function buildStreamGaugeLayers(entities: Entity[], visible: boolean, zoo
 
   // Icon layer — pickable, switches shape with zoom bucket.
   const icon = new IconLayer<StreamGaugePoint>({
-    id:          'stream-gauge-dots',   // id kept for tooltip + click handler compat
-    data:        points,
-    pickable:    true,
-    iconAtlas:   atlas.url,
-    iconMapping: atlas.mapping,
+    id:                'stream-gauge-dots',   // id kept for tooltip + click handler compat
+    data:              points,
+    pickable:          true,
+    iconAtlas:         atlas.url,
+    iconMapping:       atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
     getIcon:     () => gaugeIconName(zoom),
     getPosition: (p) => lift(p.lon, p.lat),
     getSize:     () => gaugeIconSize(zoom),

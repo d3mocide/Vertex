@@ -32,7 +32,7 @@ export function RfSensorOverview({ entity, getIdentity }: OverviewProps) {
   return (
     <>
       {/* Identity row */}
-      <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+      <div className="bg-white/5 border border-white/10 p-2 ">
         <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
           <span className="ms text-[12px]">sensors</span>
           <span className="label-caps text-[11px]">Device</span>
@@ -80,7 +80,7 @@ export function RfSensorOverview({ entity, getIdentity }: OverviewProps) {
               const raw = identity[f.key]
               const val = typeof raw === 'number' ? raw : parseFloat(String(raw))
               return (
-                <div key={f.key} className="bg-white/5 border border-white/10 p-2 rounded-sm">
+                <div key={f.key} className="bg-white/5 border border-white/10 p-2 ">
                   <div className="flex items-center gap-1 mb-0.5 text-on-surface-variant">
                     <span className="ms text-[11px]">{f.icon}</span>
                     <span className="label-caps text-[11px]">{f.label}</span>

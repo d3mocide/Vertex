@@ -8,7 +8,7 @@ export function GenericOverview({ entity, getIdentity }: OverviewProps) {
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">my_location</span>
             <span className="label-caps text-[11px]">Lat / Lon</span>
@@ -18,7 +18,7 @@ export function GenericOverview({ entity, getIdentity }: OverviewProps) {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">social_distance</span>
             <span className="label-caps text-[11px]">Distance</span>

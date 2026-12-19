@@ -1,7 +1,7 @@
 import { IconLayer } from '@deck.gl/layers'
 import type { RadioIncident, RadioIncidentCategory, SubFilters } from '../storeTypes'
 import { dispatchPassesFilters } from './dispatchFilter'
-import { getAtlasIcons } from './atlasIcons'
+import { getAtlasIcons, SHARP_ICON_SAMPLER } from './atlasIcons'
 import { lift, terrainVersion } from './terrainElevation'
 
 /*
@@ -60,6 +60,7 @@ export function buildDispatchLayers(incidents: RadioIncident[], visible: boolean
   const common = {
     iconAtlas: atlas.url,
     iconMapping: atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
     sizeUnits: 'pixels' as const,
     billboard: true,
     getPosition: (i: RadioIncident) => lift(i.lon!, i.lat!),

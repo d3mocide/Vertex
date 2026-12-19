@@ -1,6 +1,8 @@
 import { isSupplementSource } from '../../../storeTypes'
 import type { Entity } from '../../../storeTypes'
 import { roleMeta } from '../../../aircraftRoles'
+import { getDistanceMeters } from '../../../layers/geoUtils'
+import { DEFAULT_CENTER } from '../../../config'
 
 export interface OverviewProps {
   entity: Entity
@@ -69,11 +71,17 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
   const vrColor = vr == null ? 'text-on-surface' : vr > 100 ? 'text-green-500' : vr < -100 ? 'text-red-400' : 'text-on-surface'
   const vrArrow = vr == null ? '' : vr > 100 ? '↑' : vr < -100 ? '↓' : '→'
 
+  const computedDistanceKm = entity.distance_km ?? (
+    entity.lat != null && entity.lon != null
+      ? getDistanceMeters(DEFAULT_CENTER[0], DEFAULT_CENTER[1], entity.lon, entity.lat) / 1000
+      : null
+  )
+
   return (
     <>
       {/* Emergency squawk banner */}
       {squawkAlert && (
-        <div className={`flex items-center gap-2 px-2 py-1.5 rounded-sm border animate-pulse ${
+        <div className={`flex items-center gap-2 px-2 py-1.5 border animate-pulse ${
           squawkAlert.urgent
             ? 'bg-red-emergency/20 border-red-emergency text-red-emergency'
             : 'bg-amber-gold/20 border-amber-gold text-amber-gold'
@@ -97,7 +105,7 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm relative overflow-hidden">
+        <div className="bg-white/5 border border-white/10 p-2 relative overflow-hidden">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant relative z-10">
             <span className="ms text-[12px]">height</span>
             <span className="label-caps text-[11px]">Altitude</span>
@@ -112,7 +120,7 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
           )}
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm relative overflow-hidden">
+        <div className="bg-white/5 border border-white/10 p-2 relative overflow-hidden">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant relative z-10">
             <span className="ms text-[12px]">speed</span>
             <span className="label-caps text-[11px]">Speed</span>
@@ -127,7 +135,7 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
           )}
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">explore</span>
             <span className="label-caps text-[11px]">Heading</span>
@@ -137,7 +145,7 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">swap_vert</span>
             <span className="label-caps text-[11px]">Vert Rate</span>
@@ -179,7 +187,7 @@ export function AircraftOverview({ entity, getIdentity, trail = [] }: OverviewPr
             <div className="flex justify-between items-baseline gap-2">
               <span className="text-[11px] text-on-surface-variant">Distance</span>
               <span className="font-mono text-[11px] text-on-surface">
-                {entity.distance_km != null ? `${entity.distance_km.toFixed(1)} km` : '--'}
+                {computedDistanceKm != null ? `${computedDistanceKm.toFixed(1)} km` : '--'}
               </span>
             </div>
           </div>

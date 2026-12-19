@@ -32,7 +32,7 @@ export function StreamGaugeOverview({ entity, getIdentity }: OverviewProps) {
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm relative overflow-hidden">
+        <div className="bg-white/5 border border-white/10 p-2 relative overflow-hidden">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">water</span>
             <span className="label-caps text-[11px]">Stage Height</span>
@@ -42,7 +42,7 @@ export function StreamGaugeOverview({ entity, getIdentity }: OverviewProps) {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-2 rounded-sm">
+        <div className="bg-white/5 border border-white/10 p-2 ">
           <div className="flex items-center gap-1.5 mb-1 text-on-surface-variant">
             <span className="ms text-[12px]">water_pump</span>
             <span className="label-caps text-[11px]">Discharge</span>

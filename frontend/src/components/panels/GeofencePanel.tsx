@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { useCivicPick } from '../../store'
 import { API_BASE } from '../../config'
 import { authHeaders } from '../../auth'
-import { CustomLayersTab } from './CustomLayersTab'
 import { BoundarySearch, type BoundaryCandidate } from './BoundarySearch'
 
 interface GeofenceRecord {
@@ -36,8 +35,6 @@ const ZONE_COLORS: Record<ZoneType, string> = {
   area:      'text-on-surface border-on-surface-variant',
 }
 
-type PanelTab = 'geofences' | 'layers'
-
 export function GeofencePanel() {
   const {
     geofenceDrawing,
@@ -46,10 +43,8 @@ export function GeofencePanel() {
     setGeofenceDrawMode,
     geofenceDrawPoints,
     clearGeofenceDrawPoints,
-    customLayers,
-  } = useCivicPick('geofenceDrawing', 'setGeofenceDrawing', 'geofenceDrawMode', 'setGeofenceDrawMode', 'geofenceDrawPoints', 'clearGeofenceDrawPoints', 'customLayers')
+  } = useCivicPick('geofenceDrawing', 'setGeofenceDrawing', 'geofenceDrawMode', 'setGeofenceDrawMode', 'geofenceDrawPoints', 'clearGeofenceDrawPoints')
 
-  const [panelTab, setPanelTab] = useState<PanelTab>('geofences')
   const [fences, setFences]         = useState<GeofenceRecord[]>([])
   const [loading, setLoading]       = useState(false)
   const [saving, setSaving]         = useState(false)
@@ -193,26 +188,8 @@ export function GeofencePanel() {
 
   return (
     <div className="stack-y-4">
-      {/* Panel tabs */}
-      {!geofenceDrawing && !showSaveForm && (
-        <div className="flex border-b border-white/10">
-          {(['geofences', 'layers'] as PanelTab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setPanelTab(tab)}
-              className={`px-3 py-2 text-[11px] font-bold tracking-widest uppercase transition-colors focus:outline-hidden ${panelTab === tab ? 'text-amber-gold border-b-2 border-amber-gold' : 'text-on-surface-variant hover:text-on-surface border-b-2 border-transparent'}`}
-            >
-              {tab === 'geofences' ? `Geofences (${fences.length})` : `Custom Layers (${customLayers.length})`}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* ── Geofences Tab ─────────────────────────────────────────────────── */}
-      {panelTab === 'geofences' && (
-        <>
-          {/* Draw toolbar */}
-          <div className="flex items-center gap-2 flex-wrap">
+      {/* Draw toolbar */}
+      <div className="flex items-center gap-2 flex-wrap">
             {!geofenceDrawing && !showSaveForm && (
               <>
                 <button
@@ -366,11 +343,6 @@ export function GeofencePanel() {
               )}
             </div>
           )}
-        </>
-      )}
-
-      {/* ── Custom Layers Tab ──────────────────────────────────────────────── */}
-      {panelTab === 'layers' && <CustomLayersTab />}
     </div>
   )
 }

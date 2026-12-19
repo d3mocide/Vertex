@@ -25,27 +25,34 @@ export function RadarReflectivityLayer({ map, visible, opacity }: Props) {
     if (!isVisible) return
 
     const render = (bust: number) => {
-      const url = `${RADAR_WMS_PROXY}?service=WMS&request=GetMap&version=1.3.0&layers=weather_radar:conus_base_reflectivity_mosaic&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}&_=${bust}`
-      
+      // 512x512 WMS rendered into 256px logical tiles yields crisp 2x HiDPI radar echoes.
+      const url = `${RADAR_WMS_PROXY}?service=WMS&request=GetMap&version=1.3.0&layers=weather_radar:conus_base_reflectivity_mosaic&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=512&height=512&bbox={bbox-epsg-3857}&_=${bust}`
+
       const source = map.getSource(SRC_RADAR) as maplibregl.RasterTileSource | undefined
       if (source) {
         source.setTiles([url])
         map.triggerRepaint()
       } else {
+        const beforeId = map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id
         map.addSource(SRC_RADAR, {
           type: 'raster',
           tiles: [url],
           tileSize: 256,
           attribution: 'NOAA nowCOAST',
         })
-        map.addLayer({
-          id: LYR_RADAR,
-          type: 'raster',
-          source: SRC_RADAR,
-          paint: {
-            'raster-opacity': currentOpacity,
+        map.addLayer(
+          {
+            id: LYR_RADAR,
+            type: 'raster',
+            source: SRC_RADAR,
+            paint: {
+              'raster-opacity': currentOpacity,
+              'raster-contrast': 0.12,
+              'raster-saturation': 0.1,
+            },
           },
-        })
+          beforeId,
+        )
       }
     }
 

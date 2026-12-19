@@ -18,6 +18,30 @@ export interface IconAtlasResult {
 }
 
 const CELL = 64
+const ATLAS_SCALE = 2
+const TEX_CELL = CELL * ATLAS_SCALE   // 128 px per cell → 512×1024 power-of-two HiDPI atlas
+
+/** Shared SDF font configuration for razor-sharp deck.gl TextLayer labels and cluster counts. */
+export const SHARP_TEXT_FONT = {
+  sdf: true,
+  fontSize: 64,
+  buffer: 8,
+  radius: 8,
+  smoothing: 0.04,
+} as const
+
+/**
+ * Sampler parameters for deck.gl IconLayers: avoids trilinearly blending into the
+ * blurry 16x16 mip level when 128px atlas cells are drawn at 20-32px on 1x displays.
+ */
+export const SHARP_ICON_SAMPLER = {
+  minFilter: 'linear' as const,
+  magFilter: 'linear' as const,
+  mipmapFilter: 'nearest' as const,
+  lodMaxClamp: 2,
+  addressModeU: 'clamp-to-edge' as const,
+  addressModeV: 'clamp-to-edge' as const,
+}
 
 function cellOrigin(col: number, row: number): [number, number] {
   return [col * CELL, row * CELL]
@@ -25,18 +49,19 @@ function cellOrigin(col: number, row: number): [number, number] {
 
 function entry(col: number, row: number) {
   return {
-    x: col * CELL, y: row * CELL,
-    width: CELL, height: CELL,
-    anchorX: CELL / 2, anchorY: CELL / 2,
+    x: col * TEX_CELL, y: row * TEX_CELL,
+    width: TEX_CELL, height: TEX_CELL,
+    anchorX: TEX_CELL / 2, anchorY: TEX_CELL / 2,
     mask: true,
   }
 }
 
 export function createAtlasIcons(): IconAtlasResult {
   const canvas = document.createElement('canvas')
-  canvas.width  = CELL * 4   // 256
-  canvas.height = CELL * 6   // 384 (row 3 train…, row 4 dispatch incidents, row 5 bus)
+  canvas.width  = TEX_CELL * 4   // 512 (power of two for WebGL mipmaps)
+  canvas.height = TEX_CELL * 8   // 1024 (power of two; rows 0..5 used)
   const ctx = canvas.getContext('2d')!
+  ctx.scale(ATLAS_SCALE, ATLAS_SCALE)
 
   const W = '#ffffff'
   const B = '#000000'
@@ -430,6 +455,35 @@ export function createAtlasIcons(): IconAtlasResult {
   // Row 4, Col 3 · DISPATCH OTHER — the logo's pip
   dispatchCell(3, 4, (ox, oy) => ctx.fillRect(ox + 22, oy + 22, 20, 20))
 
+  // Row 5, Col 1 · CLUSTER BG — crisp 0px square plate backing (tinted dark onyx)
+  {
+    const [ox, oy] = cellOrigin(1, 5)
+    ctx.fillStyle = W
+    ctx.fillRect(ox + 6, oy + 6, 52, 52)
+  }
+
+  // Row 5, Col 2 · CLUSTER FRAME — Vertex Scope corner brackets + hairline square border
+  {
+    const [ox, oy] = cellOrigin(2, 5)
+    ctx.strokeStyle = W
+    ctx.lineCap = 'square'
+    // Crisp subtle full square border
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 2.5
+    ctx.strokeRect(ox + 6, oy + 6, 52, 52)
+    // Bold Scope corner brackets
+    ctx.globalAlpha = 1
+    ctx.lineWidth = 5
+    const arm = 13
+    const x0 = ox + 6, y0 = oy + 6, x1 = ox + 58, y1 = oy + 58
+    ctx.beginPath()
+    ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0)
+    ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm)
+    ctx.moveTo(x1, y1 - arm); ctx.lineTo(x1, y1); ctx.lineTo(x1 - arm, y1)
+    ctx.moveTo(x0 + arm, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - arm)
+    ctx.stroke()
+  }
+
   return {
     url:    canvas.toDataURL(),
     width:  canvas.width,
@@ -449,6 +503,8 @@ export function createAtlasIcons(): IconAtlasResult {
       tak_client: entry(3, 2),
       train:      entry(0, 3),
       bus:        entry(0, 5),
+      cluster_bg:    entry(1, 5),
+      cluster_frame: entry(2, 5),
       rf_sensor:  entry(1, 3),
       dispatch_life:    entry(2, 3),
       dispatch_fire:    entry(3, 3),
@@ -478,12 +534,12 @@ export async function atlasIconImage(name: string, color: string): Promise<Image
   img.src = atlas.url
   await img.decode()
   const c = document.createElement('canvas')
-  c.width = cell.width
-  c.height = cell.height
+  c.width = CELL
+  c.height = CELL
   const ctx = c.getContext('2d')!
-  ctx.drawImage(img, cell.x, cell.y, cell.width, cell.height, 0, 0, cell.width, cell.height)
+  ctx.drawImage(img, cell.x, cell.y, cell.width, cell.height, 0, 0, CELL, CELL)
   ctx.globalCompositeOperation = 'source-in'   // keep the icon's alpha, take the colour
   ctx.fillStyle = color
-  ctx.fillRect(0, 0, c.width, c.height)
-  return ctx.getImageData(0, 0, c.width, c.height)
+  ctx.fillRect(0, 0, CELL, CELL)
+  return ctx.getImageData(0, 0, CELL, CELL)
 }

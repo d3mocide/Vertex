@@ -35,7 +35,7 @@ function layerRank(layer: Layer): number {
   const priority = tier ? Number(tier) :
     id.startsWith('dispatch-') ? 90 :
     id === 'event-points' || id === 'lightning-strikes' ? 80 :
-    id.startsWith('mesh-node') || id.startsWith('stream-gauge') || id === 'camera-points' ? 40 :
+    id.startsWith('mesh-node') || id.startsWith('stream-gauge') || id.startsWith('camera-') ? 40 :
     id === 'annotation-marker' || id === 'annotation-label' || id.startsWith('custom-point') ? 30 :
     id === 'annotation-line' || id.startsWith('custom-line') || id.startsWith('selected-transit-route') ? 20 :
     id.startsWith('transit-browse') ? 25 : 10

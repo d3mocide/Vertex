@@ -1,11 +1,12 @@
 import { Layer, type LayerContext } from '@deck.gl/core'
 import { IconLayer, LineLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import type { Track } from '../store'
-import { getAtlasIcons } from './atlasIcons'
+import { getAtlasIcons, SHARP_ICON_SAMPLER, SHARP_TEXT_FONT } from './atlasIcons'
 import { entityColor } from './colorUtils'
 import { roleMeta } from '../aircraftRoles'
 import { groupTracks, tierLayers } from './layerPriority'
 import { lift, liftMsl, terrainActive, terrainVersion, type Lifted } from './terrainElevation'
+import { partitionTransitTracks, type TransitCluster } from './transitCluster'
 
 // ─── StencilClearLayer ────────────────────────────────────────────────────────
 // Clears MapLibre tile stencil buffer bleed before deck.gl draws.
@@ -95,7 +96,8 @@ function buildEntityTier(
   tagColorMap?: Record<string, [number, number, number, number]>,
 ): Layer[] {
   const atlas    = getAtlasIcons()
-  const trackArr = Object.values(tracks)
+  const rawArr   = Object.values(tracks)
+  const { singles: trackArr, clusters: transitClusters } = partitionTransitTracks(rawArr, zoom, selectedUid)
 
   const selectedTrack = selectedUid ? tracks[selectedUid] : undefined
 
@@ -138,6 +140,7 @@ function buildEntityTier(
     data:        trackArr,
     iconAtlas:   atlas.url,
     iconMapping: atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
     getIcon:     (t) => {
       const icon = baseIcon(t)
       if (zoom >= 9) return icon
@@ -150,7 +153,7 @@ function buildEntityTier(
     getPosition: trackPosition,
     getAngle:    (t) => -(t.vesselHeading ?? t.courseTrue),
     getColor:    [15, 23, 42, 220], // Slate-900 with high alpha for contrast
-    getSize:     (t) => entityIconSize(selectedUid, t, zoom) + 2.5,
+    getSize:     (t) => entityIconSize(selectedUid, t, zoom) + 2,
     sizeUnits:   'pixels',
     billboard:   false,
     pickable:    false, // Only top layer needs to be pickable
@@ -166,6 +169,7 @@ function buildEntityTier(
     data:        trackArr,
     iconAtlas:   atlas.url,
     iconMapping: atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
     getIcon:     (t) => {
       const icon = baseIcon(t)
       if (zoom >= 9) return icon
@@ -271,12 +275,16 @@ function buildEntityTier(
     sizeUnits: 'pixels',
     getColor: (t) => {
       const [r, g, b] = aprsColor(t.stationType)
-      return [r, g, b, 220]
+      return [r, g, b, 235]
     },
     getPixelOffset: [0, 12],
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'top',
-    fontFamily: 'monospace',
+    fontFamily: "'Roboto Mono', monospace",
+    fontWeight: 600,
+    fontSettings: SHARP_TEXT_FONT,
+    outlineWidth: 2,
+    outlineColor: [10, 11, 14, 220],
     updateTriggers: {
       getColor: trackArr.map(t => t.stationType ?? ''),
     },
@@ -294,7 +302,11 @@ function buildEntityTier(
     getPixelOffset: [0, 14],
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'top',
-    fontFamily: 'monospace',
+    fontFamily: "'Roboto Mono', monospace",
+    fontWeight: 600,
+    fontSettings: SHARP_TEXT_FONT,
+    outlineWidth: 2,
+    outlineColor: [10, 11, 14, 220],
   })
 
   // RF sensor labels: show at z10+ with lime tint
@@ -309,10 +321,65 @@ function buildEntityTier(
     getPixelOffset: [0, 14],
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'top',
-    fontFamily: 'monospace',
+    fontFamily: "'Roboto Mono', monospace",
+    fontWeight: 600,
+    fontSettings: SHARP_TEXT_FONT,
+    outlineWidth: 2,
+    outlineColor: [10, 11, 14, 220],
   })
 
-  return [...aircraftStalks(trackArr), selectionRingLayer, emergencyRingLayer, ...roleGlowLayers, iconOutlineLayer, iconLayer, aprsLabelLayer, takLabelLayer, sensorLabelLayer]
+  // Regional transit clusters — Vertex 0px Scope-bracket square tactical plates
+  const transitClusterSize = (c: TransitCluster) => (c.count >= 20 ? 32 : c.count >= 6 ? 28 : 24)
+  const transitClusterLayer = new IconLayer<TransitCluster>({
+    id:                'transit-clusters',
+    data:              transitClusters,
+    iconAtlas:         atlas.url,
+    iconMapping:       atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
+    getIcon:           () => 'cluster_bg',
+    getPosition:       (c) => lift(c.lon, c.lat),
+    getSize:           transitClusterSize,
+    getColor:          [12, 13, 17, 236],
+    sizeUnits:         'pixels',
+    billboard:         true,
+    pickable:          true,
+    updateTriggers:    { getPosition: terrainVersion() },
+  })
+
+  const transitClusterFrameLayer = new IconLayer<TransitCluster>({
+    id:                'transit-cluster-frames',
+    data:              transitClusters,
+    iconAtlas:         atlas.url,
+    iconMapping:       atlas.mapping,
+    textureParameters: SHARP_ICON_SAMPLER,
+    getIcon:           () => 'cluster_frame',
+    getPosition:       (c) => lift(c.lon, c.lat),
+    getSize:           transitClusterSize,
+    getColor:          (c) => (c.kind === 'rail' ? TRAIN_ICON_COLOR : BUS_ICON_COLOR),
+    sizeUnits:         'pixels',
+    billboard:         true,
+    pickable:          false,
+    updateTriggers:    { getPosition: terrainVersion() },
+  })
+
+  const transitClusterLabelLayer = new TextLayer<TransitCluster>({
+    id:                   'transit-cluster-labels',
+    data:                 transitClusters,
+    getPosition:          (c) => lift(c.lon, c.lat),
+    getText:              (c) => String(c.count),
+    getSize:              11,
+    sizeUnits:            'pixels',
+    getColor:             (c) => (c.kind === 'rail' ? TRAIN_ICON_COLOR : BUS_ICON_COLOR),
+    getTextAnchor:        'middle',
+    getAlignmentBaseline: 'center',
+    fontFamily:           "'Roboto Mono', monospace",
+    fontWeight:           700,
+    fontSettings:         SHARP_TEXT_FONT,
+    pickable:             false,
+    updateTriggers:       { getPosition: terrainVersion() },
+  })
+
+  return [...aircraftStalks(trackArr), selectionRingLayer, emergencyRingLayer, ...roleGlowLayers, iconOutlineLayer, iconLayer, transitClusterLayer, transitClusterFrameLayer, transitClusterLabelLayer, aprsLabelLayer, takLabelLayer, sensorLabelLayer]
     .filter(layer => Array.isArray(layer.props.data) && layer.props.data.length > 0)
 }
 

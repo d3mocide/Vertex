@@ -91,6 +91,7 @@ export function EntitySearchPanel() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [taggedOnly, setTaggedOnly] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
 
   const advancedFiltered = (
     entityAltRange[0] !== ALT_RANGE_DEFAULT[0] ||
@@ -144,7 +145,7 @@ export function EntitySearchPanel() {
   })
 
   return (
-    <div className="absolute bottom-14 left-2 right-2 lg:bottom-auto lg:top-28 lg:right-auto lg:left-4 z-30 lg:w-80 hud-panel overflow-hidden max-h-[50vh] lg:max-h-none">
+    <div className="absolute top-2 left-[104px] right-2 lg:top-3 lg:left-4 lg:right-auto z-30 lg:w-80 hud-panel overflow-hidden max-h-[50vh] lg:max-h-none">
       {/* Search input */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-white/5">
         <span className="ms text-[14px] text-on-surface-variant leading-none shrink-0">search</span>
@@ -153,10 +154,33 @@ export function EntitySearchPanel() {
           placeholder="Callsign / ICAO / MMSI…"
           value={entitySearchQuery}
           onChange={(e) => setEntitySearchQuery(e.target.value)}
-          className="flex-1 bg-transparent text-on-surface placeholder-on-surface-variant text-[12px] focus:outline-hidden"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setListOpen(false)
+              setFiltersOpen(false)
+              ;(e.currentTarget as HTMLInputElement).blur()
+            }
+          }}
+          className="flex-1 min-w-0 bg-transparent text-on-surface placeholder-on-surface-variant text-[12px] focus:outline-hidden"
           aria-label="Search entities"
         />
         <button
+          type="button"
+          onClick={() => setListOpen((v) => !v)}
+          title={listOpen ? 'Collapse entity list' : `Show ${matchedTracks.length} tracked entities`}
+          className={`flex items-center gap-0.5 font-mono text-[11px] px-1.5 py-0.5 border transition-colors shrink-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${
+            listOpen || entitySearchQuery !== ''
+              ? 'border-amber-gold/50 text-amber-gold bg-amber-gold/10'
+              : 'border-white/10 text-on-surface-variant hover:text-on-surface hover:border-white/25'
+          }`}
+          aria-expanded={listOpen || entitySearchQuery !== '' || filtersOpen}
+          aria-label={`Toggle tracked entities list (${matchedTracks.length})`}
+        >
+          <span>{matchedTracks.length}</span>
+          <span className="ms text-[14px] leading-none" aria-hidden="true">{listOpen || entitySearchQuery !== '' ? 'expand_less' : 'expand_more'}</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setFiltersOpen((v) => !v)}
           title="Toggle filters"
           className={`ms text-[16px] leading-none shrink-0 transition-colors focus:outline-hidden ${filtersOpen || isFiltered ? 'text-amber-gold' : 'text-on-surface-variant hover:text-on-surface'}`}
@@ -272,8 +296,9 @@ export function EntitySearchPanel() {
         </div>
       )}
 
-      {/* Matched entity list — hidden on mobile until the user starts searching */}
-      <div className={`max-h-48 overflow-y-auto divide-y divide-white/5 ${entitySearchQuery === '' && !filtersOpen ? 'hidden lg:block' : ''}`}>
+      {/* Matched entity list — collapsed by default until user searches, filters, or expands */}
+      {(listOpen || entitySearchQuery !== '' || filtersOpen) && (
+      <div className="max-h-56 overflow-y-auto divide-y divide-white/5">
           {matchedTracks.length === 0 ? (
             <div className="px-3 py-4 flex flex-col items-center gap-1 text-on-surface-variant/50">
               <span className="ms text-[20px]">search_off</span>
@@ -344,6 +369,7 @@ export function EntitySearchPanel() {
           )}
 
         </div>
+      )}
     </div>
   )
 }

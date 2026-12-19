@@ -1,5 +1,5 @@
 import { IconLayer } from '@deck.gl/layers'
-import { getAtlasIcons } from './atlasIcons'
+import { getAtlasIcons, SHARP_ICON_SAMPLER } from './atlasIcons'
 import { lift, terrainVersion } from './terrainElevation'
 
 export interface LightningStrike {
@@ -41,11 +41,12 @@ export function buildLightningLayer(strikes: LightningStrike[], nowMs: number, z
 
   return [
     new IconLayer<LightningStrike>({
-      id:          'lightning-strikes',
-      data:        visible,
-      pickable:    false,
-      iconAtlas:   atlas.url,
-      iconMapping: atlas.mapping,
+      id:                'lightning-strikes',
+      data:              visible,
+      pickable:          false,
+      iconAtlas:         atlas.url,
+      iconMapping:       atlas.mapping,
+      textureParameters: SHARP_ICON_SAMPLER,
       getIcon:     () => iconName,
       getPosition: (s) => lift(s.lon, s.lat),
       getSize:     (s) => {
