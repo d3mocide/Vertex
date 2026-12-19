@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-19 — Prepare v0.8.0 release
+
+- Moved shipped `Unreleased` entries in `CHANGELOG.md` into the dated `[0.8.0] - 2026-12-19` release section and left a fresh `Unreleased` header for subsequent work.
+
 ## 2026-12-18 — UI/UX Overhaul (Phases 1–5)
 
 - **Tracking & Audit ([ui-ux-overhaul-2026-12-17.md](docs/reviews/ui-ux-overhaul-2026-12-17.md))**: Captured full live UI/UX review across 1920×1080 desktop, 1280×800 HiDPI laptop, Wall Display, Admin Console, and 390×844 mobile along with operator product decisions (`D1`–`D6`) and the radar/satellite feed audit (`ENV-04`).

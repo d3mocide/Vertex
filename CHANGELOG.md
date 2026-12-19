@@ -6,6 +6,8 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.8.0] - 2026-12-19
+
 ### Added
 
 - Include the approved Oregon and Washington region packs and shared regional providers in backend and poller images. Additional pack manifests can be mounted separately without replacing the bundled packs.
