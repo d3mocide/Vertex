@@ -10,16 +10,28 @@ These entries describe work pending the next release. Changes in a pull request 
 
 - Include the approved Oregon and Washington region packs and shared regional providers in backend and poller images. Additional pack manifests can be mounted separately without replacing the bundled packs.
 - Allow an OP25 observer to disable scanner-control commands while still receiving call information.
+- Add a docked unified bottom bar with live P25 audio controls, channel selector, clickable entity telemetry counters (including APRS), and WebSocket health status.
+- Add a Map quick-filter bar, unified mutually-exclusive right map inspector (`Layers`, `Zones`, `Entity`), and a dedicated `Satellite` entity overview panel.
+- Add regional density clustering with 0px Scope-bracket tactical cluster plates across transit, traffic cameras, and MeshCore nodes, plus 2× HiDPI map icons and crisp SDF map labels.
+- Add a 50-minute animated NEXRAD radar loop with timeline scrubbing on `Environment`, inline P25 recording playback with search and talkgroup filters in `P25 Call Log`, and Plane-Fence proximity, orbit, and geofence zone filters in `Flight Log`.
+- Add incident-correlated traffic camera thumbnails across `Incidents` and `Infrastructure`, plus a dynamic unmount-free masonry layout (`Infrastructure` and `Environment`) and a live sector advisory strip in the Wall Display header.
+- Add a `check_layer_docs.py` check (`make layer-docs-check` and CI) verifying every built-in map layer is documented in in-app Help.
 
 ### Changed
 
 - Publish container images only for version tags whose exact commit passed the main-branch tests. Pushing to `main` alone no longer publishes images.
 - Run backend, poller and radio application code from their images by default; the development override mounts local source. When upgrading an existing installation, remove any local Compose override that still mounts source or regional files over the image before relying on the bundled versions.
+- Consolidate top-level navigation into a single frosted-glass header with clickable environment chips, move `Event Log` into Admin (`Events`), rebrand `Intel Feed` to Signal-first `News`, promote P25 `Dispatch Incidents` on `Incidents`, and default `Comms` to `P25 Call Log` when Mesh is idle.
+- Gate regional map layers (`Fire Danger`, `Power Outages`, `Traffic Cameras`, and `MapQuickFilters` chips) on `/api/v1/capabilities`.
+- Upgrade weather radar and GOES overlays to 512×512 HiDPI tiles stacked below basemap labels, add `scope=wide` NWS alert rendering below radar, and deduplicate/fold overlapping NWS/NWR weather alerts.
+- Make the sticky `Incidents` map dynamically fill viewport height and balance Dashboard cards and telemetry strips across 1080p+ displays.
 
 ### Fixed
 
 - Recover the map after a lost WebGL context while preserving its camera view.
 - Restore local Whisper audio decoding by pinning a compatible PyAV release; add a decoding check to CI.
+- Deduplicate P25 dispatch fire incidents when ASR drops house numbers on unit-matched follow-ups or when Fire Marshal pages cite an adjacent corner address within 250 m.
+- Fix `RadarLayer` `forceVisible={false}` override, wrap all MapLibre mini-maps in `MapErrorBoundary`, and strip stray rounded corners across operational panels.
 
 ## [0.7.0] - 2026-12-18
 
