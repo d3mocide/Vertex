@@ -8,7 +8,7 @@ export function TransitRouteChip() {
   if (!detail) return null
   const { route } = detail
   return (
-    <div className="absolute bottom-24 lg:bottom-28 left-2 lg:left-[352px] z-30 map-overlay-card flex items-center gap-2 px-3 py-2 max-w-[calc(100%-1rem)] pointer-events-auto">
+    <div className="absolute bottom-24 lg:bottom-14 left-2 lg:left-4 z-30 map-overlay-card flex items-center gap-2 px-3 py-2 max-w-[calc(100%-1rem)] pointer-events-auto">
       <span className="ms text-[16px] text-amber-gold" aria-hidden="true">route</span>
       <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 shrink-0"
         style={{ backgroundColor: route.color ?? undefined, color: route.text_color ?? undefined }}>{route.short_name || route.route_id}</span>

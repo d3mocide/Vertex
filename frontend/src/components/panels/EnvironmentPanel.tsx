@@ -14,6 +14,8 @@ import { NwrRadioCard } from './environment/NwrRadioCard'
 import { NwrBroadcastCard } from './environment/NwrBroadcastCard'
 import { FeedAge } from '../common/FeedAge'
 import { PageHeader, StatTiles, type Stat } from '../common/Page'
+import { MasonryGrid, MasonryItem } from '../common/MasonryGrid'
+import { dedupeWeatherAlerts } from '../../weatherAlerts'
 
 export function EnvironmentPanel() {
   const weather = useCivicStore((s) => s.weather)
@@ -21,6 +23,7 @@ export function EnvironmentPanel() {
   const entities = useCivicStore((s) => s.entities)
   const [recentEvents, setRecentEvents] = useState<SystemEvent[]>([])
   const [radarOpen, setRadarOpen] = useState(false)
+  const [alertsExpanded, setAlertsExpanded] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
@@ -83,7 +86,10 @@ export function EnvironmentPanel() {
 
   const aqi = weather.aqi
   const aqiTone = aqi == null ? 'muted' : aqi <= 50 ? 'good' : aqi <= 100 ? 'warn' : 'alert'
-  const alertCount = weather.alerts.length
+  const uniqueAlerts = dedupeWeatherAlerts(weather.alerts)
+  const alertCount = uniqueAlerts.length
+  const visibleAlerts = alertsExpanded ? uniqueAlerts : uniqueAlerts.slice(0, 2)
+  const hiddenAlerts = Math.max(0, alertCount - visibleAlerts.length)
   const tiles: Stat[] = [
     { label: 'Temperature', value: weather.temp_f != null ? `${Math.round(weather.temp_f)}°F` : '—', hint: weather.condition ?? undefined },
     { label: 'Wind', value: weather.wind_mph != null ? `${Math.round(weather.wind_mph)} mph` : '—',
@@ -92,16 +98,27 @@ export function EnvironmentPanel() {
     { label: 'Air quality', value: aqi ?? '—', tone: aqiTone, hint: weather.aqi_label ?? undefined },
   ]
 
-  // All quiet is one line. Active alerts are compact rows, two across on wide screens.
+  // All quiet is one line. Active alerts stay capped to 2 rows by default so Radar + Outlook fit above the fold.
   const statusBlock = alertCount === 0 ? (
-    <div className="hud-panel px-4 py-3 bg-onyx-deep/40 flex items-center gap-3" role="status">
+    <div className="hud-panel px-4 py-2.5 bg-onyx-deep/40 flex items-center gap-3" role="status">
       <span className="ms text-[18px] leading-none text-green-ais" aria-hidden="true">check_circle</span>
       <span className="label-caps text-green-ais!">ALL CLEAR</span>
       <span className="text-[12px] text-on-surface-variant">No NWS alerts for this region</span>
     </div>
   ) : (
-    <section aria-label="Weather advisories" className="grid gap-2 lg:grid-cols-2">
-      {weather.alerts.map((alert, i) => <WeatherAlertCard key={i} alert={alert} />)}
+    <section aria-label="Weather advisories" className="stack-y-2">
+      <div className={`grid gap-2 ${visibleAlerts.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+        {visibleAlerts.map((alert, i) => <WeatherAlertCard key={`${alert.event}-${alert.area_desc ?? i}`} alert={alert} />)}
+      </div>
+      {alertCount > 2 && (
+        <button
+          type="button"
+          onClick={() => setAlertsExpanded((v) => !v)}
+          className="font-mono text-[10px] uppercase tracking-widest text-amber-gold hover:text-white border border-white/10 bg-white/4 px-2.5 py-1 transition-colors"
+        >
+          {alertsExpanded ? 'Show fewer advisories' : `+ ${hiddenAlerts} more active advisor${hiddenAlerts === 1 ? 'y' : 'ies'}`}
+        </button>
+      )}
     </section>
   )
 
@@ -140,7 +157,7 @@ export function EnvironmentPanel() {
           )}</span>}
       />
 
-      <div className="flex-1 overflow-y-auto min-h-0 pb-24">
+      <div className="flex-1 overflow-y-auto min-h-0 pb-14 lg:pb-6">
         <div className="p-4 lg:p-6 stack-y-4">
           <RegionalFeedStatus contracts={['fire.danger', 'roadwx.stations']} />
           {statusBlock}
@@ -158,18 +175,17 @@ export function EnvironmentPanel() {
             <GeohazardsCard quakes={quakes} disasters={disasters} />
           </div>
         ) : (
-          <div className="flex gap-6 px-6 pb-6 items-start">
-            <div className="flex-1 min-w-0 flex flex-col gap-6">
-              <OutlookCard />
-              {fireCard}
-              <GeohazardsCard quakes={quakes} disasters={disasters} />
-            </div>
-            <div className="flex-1 min-w-0 flex flex-col gap-6 sticky top-4">
-              {radar}
-              <NwrRadioCard />
-            <NwrBroadcastCard />
-              <NearbyConditionsCard />
-            </div>
+          <div className="px-6 pb-6">
+            {/* Dynamic 2-column masonry: packs Radar, Outlook, Radio, Hazards & Conditions with zero row voids */}
+            <MasonryGrid className="lg:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <MasonryItem>{radar}</MasonryItem>
+              <MasonryItem><OutlookCard /></MasonryItem>
+              <MasonryItem><NwrRadioCard /></MasonryItem>
+              <MasonryItem><NwrBroadcastCard /></MasonryItem>
+              <MasonryItem>{fireCard}</MasonryItem>
+              <MasonryItem><NearbyConditionsCard /></MasonryItem>
+              <MasonryItem><GeohazardsCard quakes={quakes} disasters={disasters} /></MasonryItem>
+            </MasonryGrid>
           </div>
         )}
       </div>

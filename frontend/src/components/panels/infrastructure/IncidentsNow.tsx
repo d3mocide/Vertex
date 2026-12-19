@@ -37,6 +37,15 @@ function GroupCard({ g, cameras, onOpenCamera }: { g: IncidentGroup; cameras: Tr
   const b = badge(g)
   const since = reportedLabel(inc)
   const hot = g.highlight
+  const headText = headline(inc)
+  const placeText = place(inc)
+  const descText = (inc.description ?? '').trim()
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const showDesc = Boolean(
+    descText &&
+    !norm(placeText).includes(norm(descText)) &&
+    !norm(headText).includes(norm(descText))
+  )
   return (
     <article className={`flex gap-3 border p-3 relative ${hot ? 'border-amber-gold/50 bg-amber-gold/10' : 'border-white/10 bg-onyx-deep/40'}`}>
       {hot && <div className="absolute top-0 left-0 w-1 h-full bg-amber-gold" aria-hidden="true" />}
@@ -46,14 +55,14 @@ function GroupCard({ g, cameras, onOpenCamera }: { g: IncidentGroup; cameras: Tr
           {inc.dist_km != null && <span className="font-mono text-[11px] text-on-surface-variant">{Math.round(inc.dist_km)} km</span>}
           {since && <span className="font-mono text-[11px] text-on-surface-variant">· {since}</span>}
         </div>
-        <p className={`text-[13px] font-bold leading-tight ${hot ? 'text-amber-gold' : 'text-on-surface'}`}>{headline(inc)}</p>
-        {place(inc) && (
+        <p className={`text-[13px] font-bold leading-tight ${hot ? 'text-amber-gold' : 'text-on-surface'}`}>{headText}</p>
+        {placeText && (
           <div className="flex items-center gap-1.5 text-[11px] text-on-surface-variant font-mono">
             <span className="ms text-[13px]" aria-hidden="true">location_on</span>
-            <span className="truncate">{place(inc)}</span>
+            <span className="truncate">{placeText}</span>
           </div>
         )}
-        {inc.description && <p className="text-[11px] text-on-surface-variant leading-relaxed line-clamp-2">{inc.description}</p>}
+        {showDesc && <p className="text-[11px] text-on-surface-variant leading-relaxed line-clamp-2">{descText}</p>}
         {g.members.length > 0 && (
           <details className="group/d mt-1">
             <summary className="cursor-pointer list-none flex items-center gap-1 text-[11px] uppercase tracking-widest text-on-surface-variant hover:text-on-surface">

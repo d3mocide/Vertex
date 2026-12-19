@@ -3,17 +3,16 @@ import { NavTab, useCivicPick } from '../../store'
 import { exportDashboardSnapshot } from '../../snapshotExport'
 
 const PRIMARY_TABS: { id: NavTab; label: string; icon: string }[] = [
-  { id: 'safety',         label: 'Map',     icon: 'dashboard'  },
-  { id: 'incidents',      label: 'Alerts',  icon: 'report'     },
-  { id: 'comms',          label: 'Comms',   icon: 'forum'      },
-  { id: 'environment',    label: 'Env',     icon: 'eco'        },
+  { id: 'safety',         label: 'Map',       icon: 'map'    },
+  { id: 'incidents',      label: 'Incidents', icon: 'report' },
+  { id: 'comms',          label: 'Comms',     icon: 'forum'  },
+  { id: 'environment',    label: 'Env',       icon: 'eco'    },
 ]
 
 const SECONDARY_TABS: { id: NavTab; label: string; icon: string }[] = [
-  { id: 'infrastructure', label: 'Infrastructure', icon: 'traffic' },
-  { id: 'intel',          label: 'Intel',          icon: 'psychology' },
-  { id: 'flightlog',      label: 'Flights',        icon: 'flight'  },
-  { id: 'events',         label: 'System Log',     icon: 'history' },
+  { id: 'infrastructure', label: 'Infrastructure', icon: 'traffic'   },
+  { id: 'flightlog',      label: 'Flight Log',     icon: 'flight'    },
+  { id: 'intel',          label: 'News',           icon: 'newspaper' },
 ]
 
 export function MobileNav() {

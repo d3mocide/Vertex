@@ -1,5 +1,5 @@
 import { useCivicPick } from '../../store'
-import { DEFAULT_CENTER } from '../../config'
+import { dedupeWeatherAlerts } from '../../weatherAlerts'
 
 function aqiColor(aqi: number | undefined): string {
   if (aqi == null) return 'text-on-surface-variant'
@@ -9,156 +9,36 @@ function aqiColor(aqi: number | undefined): string {
   return 'text-red-emergency'
 }
 
-function aqiLabel(aqi: number | undefined, label: string | undefined): string {
-  if (label) return label.toUpperCase()
-  if (aqi == null) return '—'
-  if (aqi <= 50)  return 'GOOD'
-  if (aqi <= 100) return 'MODERATE'
-  if (aqi <= 150) return 'UNHEALTHY (SENS)'
-  return 'UNHEALTHY'
-}
-
-function formatCoord(val: number, pos: string, neg: string): string {
-  const dir = val >= 0 ? pos : neg
-  return `${Math.abs(val).toFixed(3)}${dir}`
-}
-
-export function EnvBar() {
-  const { weather, mode } = useCivicPick('weather', 'mode')
-  const [centerLon, centerLat] = DEFAULT_CENTER
-
-  // In critical mode, highlight the entire bar if severe alerts exist
-  const hasSevere = weather.alerts.some(
-    (a) => a.severity === 'Extreme' || a.severity === 'Severe'
-  )
-
-  const topAlert = weather.alerts[0]
-
-  return (
-    <div
-      className={`
-        hidden lg:block border-b shrink-0 relative transition-all duration-500
-        h-10 px-6 py-0
-        transition-all duration-500
-        ${hasSevere && mode === 'critical'
-          ? 'bg-red-emergency/5 border-red-emergency/20 backdrop-blur-md'
-          : 'bg-white/2 backdrop-blur-md border-white/5 shadow-inner'}
-      `}
-      role="region"
-      aria-label="Environmental sensor data"
-    >
-      {/* Subtle top light for depth */}
-      <div className="absolute top-0 inset-x-0 h-px bg-linear-to-r from-transparent via-white/5 to-transparent pointer-events-none" />
-
-      {/* Desktop: full ticker bar */}
-      <div className="flex items-center gap-6 h-full overflow-x-auto">
-        {/* AQI */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="ms text-[14px] text-amber-gold leading-none" aria-hidden="true">air</span>
-          <span className="label-caps">AQI:</span>
-          <span className={`font-mono text-[11px] font-bold ${aqiColor(weather.aqi)}`}>
-            {weather.aqi != null ? weather.aqi : '—'}
-            {' '}
-            <span className="text-[11px] opacity-80">
-              ({aqiLabel(weather.aqi, weather.aqi_label)})
-            </span>
-          </span>
-        </div>
-
-        <div className="divider-v" aria-hidden="true" />
-
-        {/* Temperature */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="ms text-[14px] text-amber-gold leading-none" aria-hidden="true">device_thermostat</span>
-          <span className="label-caps">TEMP:</span>
-          <span className="font-mono text-[11px] text-on-surface">
-            {weather.temp_f != null ? `${Math.round(weather.temp_f)}°F` : '—'}
-          </span>
-        </div>
-
-        <div className="divider-v" aria-hidden="true" />
-
-        {/* Wind */}
-        {weather.wind_mph != null && (
-          <>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="ms text-[14px] text-amber-gold leading-none" aria-hidden="true">air</span>
-              <span className="label-caps">WIND:</span>
-              <span className="font-mono text-[11px] text-on-surface">
-                {Math.round(weather.wind_mph)} MPH
-                {weather.wind_dir ? ` ${weather.wind_dir}` : ''}
-              </span>
-            </div>
-            <div className="divider-v" aria-hidden="true" />
-          </>
-        )}
-
-        {/* NWS alert ticker */}
-        {topAlert ? (
-          <div
-            className={`flex items-center gap-2 shrink-0 ${hasSevere ? 'text-red-emergency' : 'text-amber-gold'}`}
-            role="alert"
-            aria-live="polite"
-          >
-            <span
-              className="ms text-[14px] leading-none"
-              aria-hidden="true"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              {hasSevere ? 'emergency_home' : 'warning'}
-            </span>
-            <span className="label-caps mr-1">NWS:</span>
-            <span className="font-mono text-[11px] uppercase font-bold">
-              {topAlert.event}
-            </span>
-            {topAlert.expires && (
-              <span className="font-mono text-[11px] opacity-60 ml-1">
-                UNTIL {new Date(topAlert.expires).toLocaleTimeString('en-US', {
-                  hour: '2-digit', minute: '2-digit',
-                })}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 shrink-0 text-on-surface-variant">
-            <span className="ms text-[14px] leading-none" aria-hidden="true">check_circle</span>
-            <span className="label-caps">NWS: NO ACTIVE ALERTS</span>
-          </div>
-        )}
-
-        <div className="divider-v ml-auto" aria-hidden="true" />
-
-        {/* Region center indicator */}
-        <div className="flex items-center gap-2 shrink-0 text-on-surface-variant">
-          <span className="ms text-[14px] text-green-ais leading-none" aria-hidden="true">my_location</span>
-          <span className="label-caps">REGION CTR:</span>
-          <span className="font-mono text-[11px] text-on-surface">
-            {formatCoord(centerLat, 'N', 'S')} {formatCoord(centerLon, 'E', 'W')}
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-
 /**
- * Mobile header summary: temperature, AQI and NWS status in one tappable
- * chip that opens the Environment page. Replaces the separate mobile env
- * strip so the chrome above page content is a single 48px bar.
+ * Compact header environmental readout chip: temperature, wind (on 2xl+ desktop),
+ * AQI, and NWS alert status in one clickable chip that opens the Environment page.
  */
-export function EnvChips() {
+export function EnvChips({ variant = 'mobile' }: { variant?: 'mobile' | 'desktop' } = {}) {
   const { weather, setActiveTab } = useCivicPick('weather', 'setActiveTab')
-  const hasSevere = weather.alerts.some((a) => a.severity === 'Extreme' || a.severity === 'Severe')
-  const alertCount = weather.alerts.length
+  const uniqueAlerts = dedupeWeatherAlerts(weather.alerts)
+  const hasSevere = uniqueAlerts.some((a) => a.severity === 'Extreme' || a.severity === 'Severe')
+  const alertCount = uniqueAlerts.length
+  const isDesktop = variant === 'desktop'
+  const topEvent = uniqueAlerts[0]?.event
   return (
     <button
       type="button"
       onClick={() => setActiveTab('environment')}
-      className="flex items-center gap-2.5 h-9 px-2.5 border border-white/10 bg-black/30 font-mono text-[12px] text-on-surface min-w-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
+      title={topEvent ? `Open Environment — Active: ${topEvent}` : 'Open Environment'}
+      className={`flex items-center gap-2 border border-white/10 bg-black/40 hover:border-amber-gold/50 transition-colors font-mono text-on-surface min-w-0 shrink-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${
+        isDesktop ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-2.5 text-[12px]'
+      }`}
       aria-label={`Conditions: ${weather.temp_f != null ? Math.round(weather.temp_f) + ' degrees' : 'temperature unknown'}, AQI ${weather.aqi ?? 'unknown'}, ${alertCount ? alertCount + ' NWS alerts' : 'no NWS alerts'}. Open environment.`}
     >
-      <span>{weather.temp_f != null ? `${Math.round(weather.temp_f)}°` : '—'}</span>
+      <span className="font-semibold">{weather.temp_f != null ? `${Math.round(weather.temp_f)}°F` : '—'}</span>
+      {isDesktop && weather.wind_mph != null && (
+        <>
+          <span className="hidden 2xl:inline h-3 w-px bg-white/15" aria-hidden="true" />
+          <span className="hidden 2xl:inline text-on-surface-variant">
+            {Math.round(weather.wind_mph)} mph{weather.wind_dir ? ` ${weather.wind_dir}` : ''}
+          </span>
+        </>
+      )}
       <span className="h-3 w-px bg-white/15" aria-hidden="true" />
       <span className="flex items-center gap-1">
         <span className="text-on-surface-variant">AQI</span>
@@ -167,13 +47,13 @@ export function EnvChips() {
       <span className="h-3 w-px bg-white/15" aria-hidden="true" />
       {alertCount ? (
         <span className={`flex items-center gap-1 ${hasSevere ? 'text-red-emergency' : 'text-amber-gold'}`}>
-          <span className="ms text-[16px] leading-none" aria-hidden="true" style={{ fontVariationSettings: "'FILL' 1" }}>
+          <span className="ms text-[15px] leading-none" aria-hidden="true" style={{ fontVariationSettings: "'FILL' 1" }}>
             {hasSevere ? 'emergency_home' : 'warning'}
           </span>
           <span className="font-bold">{alertCount}</span>
         </span>
       ) : (
-        <span className="ms text-[16px] leading-none text-green-ais" aria-hidden="true">check_circle</span>
+        <span className="ms text-[15px] leading-none text-green-ais" aria-hidden="true">check_circle</span>
       )}
     </button>
   )

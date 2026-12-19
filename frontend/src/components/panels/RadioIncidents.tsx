@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { useCivicPick } from '../../store'
-import type { RadioIncident, RadioIncidentBaseline, RadioIncidentCategory } from '../../storeTypes'
+import type { RadioIncident, RadioIncidentBaseline, RadioIncidentCategory, TrafficCamera } from '../../storeTypes'
 import { MAP_STYLE, DEFAULT_CENTER } from '../../config'
 import { ensureKnownStyleImages, KNOWN_STYLE_IMAGE_FALLBACKS } from '../Map'
+import { MapErrorBoundary } from '../MapErrorBoundary'
+import { flyMapTo } from '../mapViewport'
 import { ChipRow, Chip, EmptyState } from '../common/Page'
 import { DISPATCH_GLYPH } from '../../layers/buildDispatchLayer'
 import { atlasIconImage } from '../../layers/atlasIcons'
+import { nearestCamera } from '../../incidentUtils'
+import { getDistanceMeters } from '../../layers/geoUtils'
 
 // ─── Classification metadata ─────────────────────────────────────────────────
 
@@ -210,7 +214,7 @@ function IncidentMap({ incidents, selectedId, onSelect }: {
   }, [ready, selectedId, located])
 
   return (
-    <div className="relative border border-white/10 bg-onyx-deep h-[260px] lg:h-[560px]">
+    <div className="relative border border-white/10 bg-onyx-deep h-[260px] lg:h-[calc(100vh-13.5rem)] lg:min-h-[480px]">
       <div ref={containerRef} className="w-full h-full" aria-label="Incident map" role="region" />
       <div className="absolute top-2 left-2 bg-onyx-black/80 border border-white/10 px-2 py-1 flex gap-3 text-[11px] uppercase tracking-widest text-on-surface-variant pointer-events-none">
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-emergency" />Life safety</span>
@@ -226,15 +230,21 @@ function IncidentMap({ incidents, selectedId, onSelect }: {
 
 // ─── Card ────────────────────────────────────────────────────────────────────
 
-function IncidentCard({ incident: i, now, selected, onSelect, expanded = false }: {
+function IncidentCard({ incident: i, now, selected, onSelect, expanded = false, cam, onOpenCamera, onViewOnMap }: {
   incident: RadioIncident
   now: number
   selected: boolean
   onSelect: () => void
   expanded?: boolean
+  cam?: TrafficCamera | null
+  onOpenCamera?: (id: string) => void
+  onViewOnMap?: () => void
 }) {
   const meta = CATEGORY[i.category] ?? CATEGORY.other
   const active = isActive(i, now)
+  const camDistKm = cam && i.lat != null && i.lon != null && cam.lat != null && cam.lon != null
+    ? (getDistanceMeters(i.lon, i.lat, cam.lon, cam.lat) / 1000).toFixed(1)
+    : null
   const ref = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -244,7 +254,8 @@ function IncidentCard({ incident: i, now, selected, onSelect, expanded = false }
     <li ref={ref} className={`relative flex border bg-surface-container transition-colors ${selected ? 'border-amber-gold' : 'border-white/5 hover:border-white/15'} ${active ? '' : 'opacity-70'}`}>
       <span className={`w-1 shrink-0 ${severityBar(i.severity)}`} aria-hidden="true" />
       <div className="flex-1 min-w-0 p-3 stack-y-2">
-        <button onClick={onSelect} className="w-full text-left focus:outline-hidden" aria-pressed={selected}>
+        <div className="flex items-start gap-3">
+        <button onClick={onSelect} className="flex-1 min-w-0 text-left focus:outline-hidden" aria-pressed={selected}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span className={`ms text-[18px] shrink-0 ${i.severity >= 5 ? 'text-red-emergency' : i.severity >= 4 ? 'text-amber-gold' : 'text-on-surface-variant'}`} aria-hidden="true">
@@ -267,6 +278,30 @@ function IncidentCard({ incident: i, now, selected, onSelect, expanded = false }
             <div className="text-[11px] text-on-surface-variant italic truncate">heard as “{i.location_heard}”</div>
           )}
         </button>
+        {cam && onOpenCamera && (
+          <button
+            type="button"
+            onClick={() => onOpenCamera(cam.id)}
+            className="shrink-0 w-24 relative border border-white/15 hover:border-amber-gold transition-colors bg-onyx-black focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
+            title={`Correlated traffic camera: ${cam.name}${camDistKm ? ` (${camDistKm} km away)` : ''}`}
+            aria-label={`Open nearby camera ${cam.name}`}
+          >
+            {cam.url ? (
+              <img src={cam.url} alt="" className="w-24 h-14 object-cover" loading="lazy" />
+            ) : (
+              <div className="w-24 h-14 flex items-center justify-center text-on-surface-variant">
+                <span className="ms text-[18px]">videocam</span>
+              </div>
+            )}
+            <span className="absolute top-0.5 right-0.5 px-1 bg-black/80 font-mono text-[9px] text-amber-gold uppercase">
+              {camDistKm ? `${camDistKm}km` : 'CAM'}
+            </span>
+            <span className="absolute bottom-0 inset-x-0 px-1 py-0.5 bg-black/80 font-mono text-[9px] text-on-surface truncate">
+              {cam.name}
+            </span>
+          </button>
+        )}
+        </div>
 
         {(i.markers?.length ?? 0) > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -300,6 +335,17 @@ function IncidentCard({ incident: i, now, selected, onSelect, expanded = false }
           )}
           {i.lat == null && i.location && (
             <span className="text-on-surface-variant italic" title="Address could not be located">not mapped</span>
+          )}
+          {i.lat != null && i.lon != null && onViewOnMap && (
+            <button
+              type="button"
+              onClick={onViewOnMap}
+              className="ml-auto inline-flex items-center gap-1 border border-white/10 hover:border-amber-gold/60 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-on-surface-variant hover:text-amber-gold transition-colors"
+              title="Jump to this incident on the live tactical map"
+            >
+              <span className="ms text-[12px]" aria-hidden="true">my_location</span>
+              Map
+            </button>
           )}
         </div>
 
@@ -389,7 +435,7 @@ function ActivityVsUsual({ baseline }: { baseline: RadioIncidentBaseline | null 
 // ─── Section ─────────────────────────────────────────────────────────────────
 
 export function RadioIncidents() {
-  const { radioIncidents, focusIncidentId, setFocusIncidentId } = useCivicPick('radioIncidents', 'focusIncidentId', 'setFocusIncidentId')
+  const { radioIncidents, focusIncidentId, setFocusIncidentId, cameras, setSelectedCamId, setActiveTab, setDispatchVisible } = useCivicPick('radioIncidents', 'focusIncidentId', 'setFocusIncidentId', 'cameras', 'setSelectedCamId', 'setActiveTab', 'setDispatchVisible')
   const [filter, setFilter] = useState<Group | 'all'>('all')
   const [activeOnly, setActiveOnly] = useState(false)
   const [showRoutine, setShowRoutine] = useState(false)
@@ -400,18 +446,26 @@ export function RadioIncidents() {
   const [now, setNow] = useState(() => Date.now())
   const sectionRef = useRef<HTMLElement>(null)
 
-  // Opened from the advisory bar: show that incident, whatever the filters.
+  const viewOnMap = (inc: RadioIncident) => {
+    if (inc.lat == null || inc.lon == null) return
+    setDispatchVisible(true)
+    setActiveTab('safety')
+    requestAnimationFrame(() => flyMapTo(inc.lon!, inc.lat!, 14))
+  }
+
+  // Opened from the advisory bar or camera correlation: show that incident without disturbing routine toggle unless needed.
   useEffect(() => {
     if (!focusIncidentId) return
+    const target = (radioIncidents?.incidents ?? []).find((inc) => inc.id === focusIncidentId)
     setFilter('all')
     setActiveOnly(false)
     setZone('')
-    setShowRoutine(true)
+    if (target && target.severity < 3) setShowRoutine(true)
     setSelectedId(focusIncidentId)
     setFocusIncidentId(null)
     // The section sits below the briefing: bring it into view once rendered.
     requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-  }, [focusIncidentId, setFocusIncidentId])
+  }, [focusIncidentId, setFocusIncidentId, radioIncidents])
 
   // Re-evaluate "active"/"no update" labels every minute.
   useEffect(() => {
@@ -511,7 +565,9 @@ export function RadioIncidents() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 items-start">
         {/* Phones: map first, list below. Desktop: list left, sticky map right. */}
         <div className="lg:order-2 lg:sticky lg:top-4">
-          <IncidentMap incidents={shown} selectedId={selectedId} onSelect={setSelectedId} />
+          <MapErrorBoundary>
+            <IncidentMap incidents={shown} selectedId={selectedId} onSelect={setSelectedId} />
+          </MapErrorBoundary>
         </div>
         <div className="lg:order-1 min-w-0">
           {radioIncidents == null ? (
@@ -530,7 +586,16 @@ export function RadioIncidents() {
                     </button>
                   </div>
                   <ul>
-                    <IncidentCard incident={selected} now={now} selected expanded onSelect={() => setSelectedId(null)} />
+                    <IncidentCard
+                      incident={selected}
+                      now={now}
+                      selected
+                      expanded
+                      cam={nearestCamera(cameras, selected.lat ?? undefined, selected.lon ?? undefined, 2.5)}
+                      onOpenCamera={setSelectedCamId}
+                      onViewOnMap={() => viewOnMap(selected)}
+                      onSelect={() => setSelectedId(null)}
+                    />
                   </ul>
                 </div>
               )}
@@ -541,6 +606,9 @@ export function RadioIncidents() {
                     incident={i}
                     now={now}
                     selected={i.id === selectedId}
+                    cam={nearestCamera(cameras, i.lat ?? undefined, i.lon ?? undefined, 2.5)}
+                    onOpenCamera={setSelectedCamId}
+                    onViewOnMap={() => viewOnMap(i)}
                     onSelect={() => setSelectedId(i.id === selectedId ? null : i.id)}
                   />
                 ))}

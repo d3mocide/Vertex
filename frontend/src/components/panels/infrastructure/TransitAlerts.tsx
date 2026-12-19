@@ -12,17 +12,34 @@ function since(seconds: number | null): string {
 
 /** One agency service alert: what it says, which routes it concerns and where the agency explains more. */
 export function TransitAlertRow({ alert }: { alert: TransitAlert }) {
+  const [expanded, setExpanded] = useState(false)
+  const longText = (alert.header?.length ?? 0) + (alert.description?.length ?? 0) > 170
   return (
     <div className="border border-amber-gold/30 bg-amber-gold/5 px-3 py-2 stack-y-1">
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-1.5 flex-wrap">
         {alert.effect && <span className="text-[10px] font-bold uppercase tracking-wider border border-amber-gold/60 text-amber-gold px-1">{alert.effect}</span>}
         {alert.agency_wide && <span className="label-caps">All routes</span>}
-        {(alert.route_labels ?? []).slice(0, 6).map(label => <span key={label} className="font-mono text-[11px] text-on-surface">{label}</span>)}
+        {(alert.route_labels ?? []).slice(0, 6).map(label => (
+          <span key={label} className="font-mono text-[10px] font-bold text-on-surface border border-white/15 bg-white/5 px-1.5 py-px">{label}</span>
+        ))}
         {alert.start && <span className="font-mono text-[10px] text-on-surface-variant ml-auto">since {since(alert.start)}</span>}
       </div>
-      <p className="text-[12px] text-on-surface">{alert.header}</p>
-      {alert.description && <p className="text-[11px] text-on-surface-variant">{alert.description}</p>}
-      {alert.url && <a href={alert.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-amber-gold hover:underline">Agency details</a>}
+      <p className={`text-[12px] text-on-surface leading-snug ${expanded ? '' : 'line-clamp-2'}`}>{alert.header}</p>
+      {alert.description && (
+        <p className={`text-[11px] text-on-surface-variant leading-snug ${expanded ? '' : 'line-clamp-2'}`}>{alert.description}</p>
+      )}
+      <div className="flex items-center gap-3 pt-0.5">
+        {longText && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant hover:text-amber-gold transition-colors"
+          >
+            {expanded ? 'Less' : 'More'}
+          </button>
+        )}
+        {alert.url && <a href={alert.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-widest text-amber-gold hover:underline">Agency details →</a>}
+      </div>
     </div>
   )
 }

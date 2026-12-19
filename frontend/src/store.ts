@@ -59,6 +59,7 @@ export interface CivicStore {
   activeTab:        NavTab
   wallMode:         boolean
   selectedEntityId: string | null
+  activeMapDrawer:  'layers' | 'zones' | 'entity' | null
   // Route and stop picked in the Infrastructure transit browser; the map draws them
   transitBrowse:    TransitRouteDetail | null
   transitBrowseStop: string | null
@@ -114,6 +115,7 @@ export interface CivicStore {
   setActiveTab:        (tab: NavTab) => void
   setWallMode:         (v: boolean) => void
   selectEntity:        (id: string | null) => void
+  setActiveMapDrawer:  (drawer: 'layers' | 'zones' | 'entity' | null) => void
   setTransitBrowse:    (route: TransitRouteDetail | null, stopId?: string | null) => void
   setLdiMode:          (v: boolean) => void
   setRadarVisible:     (v: boolean) => void
@@ -432,6 +434,7 @@ export const useCivicStore = create<CivicStore>()(
   activeTab:        initialNavTab(),
   wallMode:         initialWallMode(),
   selectedEntityId: null,
+  activeMapDrawer:  null,
   transitBrowse:    null,
   transitBrowseStop: null,
   ldiMode:          false,
@@ -684,9 +687,22 @@ export const useCivicStore = create<CivicStore>()(
 
   // UI actions
   setMode:           (mode)           => set({ mode }),
-  setActiveTab:      (activeTab)      => set({ activeTab, wallMode: false }),
+  setActiveTab:      (activeTab)      => set({ activeTab, wallMode: false, activeMapDrawer: null }),
   setWallMode:       (wallMode)       => set({ wallMode }),
-  selectEntity:      (selectedEntityId) => set({ selectedEntityId }),
+  selectEntity:      (selectedEntityId) =>
+    set((s) => ({
+      selectedEntityId,
+      activeMapDrawer: selectedEntityId
+        ? 'entity'
+        : s.activeMapDrawer === 'entity'
+          ? null
+          : s.activeMapDrawer,
+    })),
+  setActiveMapDrawer: (drawer) =>
+    set((s) => ({
+      activeMapDrawer: drawer,
+      selectedEntityId: drawer === 'layers' || drawer === 'zones' ? null : (drawer === null && s.activeMapDrawer === 'entity' ? null : s.selectedEntityId),
+    })),
   setTransitBrowse:  (transitBrowse, transitBrowseStop = null) => set({ transitBrowse, transitBrowseStop }),
   setLdiMode:        (ldiMode)        => set({ ldiMode }),
   setRadarVisible:   (radarVisible)   => set({ radarVisible }),

@@ -14,6 +14,7 @@ import { CATEGORY } from '../RadioIncidents'
 import { ALERT_LABEL, ROLE_ORDER, roleMeta, type AircraftRole } from '../../../aircraftRoles'
 import { isActive } from '../RadioIncidents'
 import { isMajorTrafficIncident } from '../../../incidentUtils'
+import { dedupeWeatherAlerts } from '../../../weatherAlerts'
 import { getDistanceMeters } from '../../../layers/geoUtils'
 import { API_BASE, DEFAULT_CENTER } from '../../../config'
 import { authHeaders } from '../../../auth'
@@ -359,7 +360,12 @@ export function useDashboardData() {
       .sort((a, b) => b.severity - a.severity || Date.parse(b.last_seen) - Date.parse(a.last_seen))
   }, [radioIncidents, nowMs])
 
-  const weatherAlerts: WeatherAlert[] = useMemo(() => (weather.alerts ?? []).filter((a) => !a.test), [weather.alerts])
+  const activeSignificantDispatch: RadioIncident[] = useMemo(
+    () => activeDispatch.filter((i) => i.severity >= 3),
+    [activeDispatch],
+  )
+
+  const weatherAlerts: WeatherAlert[] = useMemo(() => dedupeWeatherAlerts(weather.alerts), [weather.alerts])
 
   // Unplanned incidents (crashes, hazards) and closures nearby, plus anything the major-incident rule flags;
   // one row per closure group.
@@ -650,6 +656,7 @@ export function useDashboardData() {
     briefingLead,
     advisories,
     activeDispatch,
+    activeSignificantDispatch,
     weatherAlerts,
     majorTraffic,
     totalActiveIncidents,

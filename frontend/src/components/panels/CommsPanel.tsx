@@ -31,21 +31,21 @@ function NodeRow({ node, distM }: { node: Entity; distM: number }) {
   const isMesh = node.entity_type === 'mesh_node'
 
   return (
-    <div className="flex items-center justify-between p-1.5 px-3 hover:bg-white/10 transition-colors group">
-      <div className="flex items-center gap-2.5">
-        <span className={`ms text-[14px] ${isMesh ? 'text-lime-rf' : 'text-violet-space'} opacity-80`}>
+    <div className="flex items-center justify-between gap-2 p-1.5 px-3 hover:bg-white/10 transition-colors group">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <span className={`ms text-[14px] shrink-0 ${isMesh ? 'text-lime-rf' : 'text-violet-space'} opacity-80`}>
           {isMesh ? 'hub' : 'sensors'}
         </span>
-        <div className="flex flex-col -stack-y-0.5">
-          <span className="text-[11px] font-bold text-on-surface group-hover:text-amber-gold transition-colors truncate max-w-[120px]">
+        <div className="flex flex-col min-w-0 flex-1 -stack-y-0.5">
+          <span className="text-[11px] font-bold text-on-surface group-hover:text-amber-gold transition-colors truncate">
             {node.display_name || node.entity_id.split(':').pop()}
           </span>
-          <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest opacity-60">
+          <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest opacity-60 truncate">
             {node.source}
           </span>
         </div>
       </div>
-      <div className="text-right">
+      <div className="text-right shrink-0 whitespace-nowrap">
         <span className="font-mono text-[11px] text-amber-gold font-bold">{km} KM</span>
       </div>
     </div>
@@ -57,7 +57,7 @@ function AircraftRow({ track, distM }: { track: Track; distM: number }) {
   return (
     <div className="flex items-center justify-between p-2 px-3 border-b border-white/5 hover:bg-white/5 transition-colors group">
       <div className="flex items-center gap-3">
-        <span className="ms text-[14px] text-cyan-ais opacity-80">flight</span>
+        <span className="ms text-[14px] text-cyan-adsb opacity-80">flight</span>
         <div className="flex flex-col">
           <span className="text-[11px] font-bold text-on-surface group-hover:text-amber-gold transition-colors">
             {track.callsign || track.uid.toUpperCase()}
@@ -73,7 +73,7 @@ function AircraftRow({ track, distM }: { track: Track; distM: number }) {
 }
 
 function Sparkline({ data, max, color }: { data: number[]; max: number; color: string }) {
-  if (data.length < 2) return <div className="h-4 w-12 bg-white/5 animate-pulse rounded-sm" />
+  if (data.length < 2) return <div className="h-4 w-12 bg-white/5 animate-pulse " />
 
   const width = 60
   const height = 16
@@ -167,7 +167,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
   return (
     <div className="grid grid-cols-1 gap-4 mt-2">
       {/* ── OP25 Receiver Monitor ── */}
-      <div className="p-3 border border-white/10 bg-white/5 rounded-sm flex flex-col gap-3 transition-colors hover:bg-white/10 group">
+      <div className="p-3 border border-white/10 bg-white/5 flex flex-col gap-3 transition-colors hover:bg-white/10 group">
         <div className="flex items-center justify-between border-b border-white/5 pb-2">
           <div className="flex items-center gap-2">
             <span className="ms text-[14px] text-amber-gold">
@@ -224,7 +224,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
       </div>
 
       {/* ── APRS Receiver Monitor ── */}
-      <div className="p-3 border border-white/10 bg-white/5 rounded-sm flex flex-col gap-3 transition-colors hover:bg-white/10 group">
+      <div className="p-3 border border-white/10 bg-white/5 flex flex-col gap-3 transition-colors hover:bg-white/10 group">
         <div className="flex items-center justify-between border-b border-white/5 pb-2">
           <div className="flex items-center gap-2">
             <span className="ms text-[14px] text-amber-gold">
@@ -235,7 +235,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`w-1.5 h-1.5 rounded-full ${aprsActive ? 'bg-cyan-ais animate-pulse shadow-[0_0_8px_rgba(0,229,255,0.5)]' : 'bg-white/20'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full ${aprsActive ? 'bg-cyan-adsb animate-pulse shadow-[0_0_8px_rgba(0,229,255,0.5)]' : 'bg-white/20'}`} />
             <span className="text-[11px] font-mono text-on-surface-variant uppercase">
               {aprsActive ? 'Rx Active' : 'Standby'}
             </span>
@@ -254,7 +254,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
             <>
               <div className="flex justify-between items-start gap-2 px-1">
                 <span className="text-on-surface-variant uppercase shrink-0">Last Station</span>
-                <span className="text-right text-[11px] font-bold text-cyan-ais truncate max-w-[150px]" title={mostRecentAprs.display_name}>
+                <span className="text-right text-[11px] font-bold text-cyan-adsb truncate max-w-[150px]" title={mostRecentAprs.display_name}>
                   {mostRecentAprs.display_name || mostRecentAprs.entity_id.split(':').pop()}
                 </span>
               </div>
@@ -275,7 +275,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
 
       {/* ── Local Device Card ── */}
       {status && (
-        <div className="p-3 border border-white/10 bg-white/5 rounded-sm flex flex-col gap-3 transition-colors hover:bg-white/10 group">
+        <div className="p-3 border border-white/10 bg-white/5 flex flex-col gap-3 transition-colors hover:bg-white/10 group">
           <div className="flex items-center justify-between border-b border-white/5 pb-2">
             <div className="flex items-center gap-2">
               <span className="ms text-[14px] text-amber-gold">hub</span>
@@ -311,7 +311,7 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
         const h = history[key] || { snr: [link.snr || 0], quality: [link.link_quality || 0] }
 
         return (
-          <div key={`${link.node_a}-${link.node_b}-${i}`} className="p-3 border border-white/10 bg-white/5 rounded-sm flex flex-col gap-3 hover:bg-white/10 transition-colors group">
+          <div key={`${link.node_a}-${link.node_b}-${i}`} className="p-3 border border-white/10 bg-white/5 flex flex-col gap-3 hover:bg-white/10 transition-colors group">
             <div className="flex items-center justify-between border-b border-white/5 pb-2">
               <div className="flex items-center gap-2">
                 <span className="ms text-[14px] text-amber-gold group-hover:scale-110 transition-transform">hub</span>
@@ -319,33 +319,40 @@ function SpectralMonitor({ links, history, status }: { links: MeshLink[]; histor
                   {link.node_b.split(':').pop()}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-on-surface-variant uppercase bg-white/5 px-1.5 rounded-full">P2P Link</span>
+              <span className="text-[11px] font-mono text-on-surface-variant uppercase bg-white/5 px-1.5 border border-white/10">P2P Link</span>
             </div>
             <div className="stack-y-4">
               <SignalMeter label="SNR (dB)" value={link.snr || 0} max={20} colorClass="text-amber-gold" history={h.snr} />
-              <SignalMeter label="Link Quality" value={link.link_quality || 0} max={100} colorClass="text-cyan-ais" history={h.quality} />
+              <SignalMeter label="Link Quality" value={link.link_quality || 0} max={100} colorClass="text-cyan-adsb" history={h.quality} />
             </div>
           </div>
         )
       })}
 
-      {topLinks.length === 0 && !status?.connected && !op25Online && !aprsActive && (
-        <div className="col-span-3 py-10 border border-dashed border-white/10 rounded-sm flex flex-col items-center justify-center opacity-30">
-          <span className="ms text-3xl mb-2 animate-pulse">signal_cellular_connected_no_internet_4_bar</span>
-          <span className="text-[11px] uppercase font-mono tracking-[0.2em]">Searching for active RF links...</span>
-        </div>
-      )}
+      {topLinks.length === 0 && !status?.connected && !op25Online && !aprsActive && null}
     </div>
   )
 }
 
 export function CommsPanel() {
-  const { radio, meshMessages, entities, systemEvents, tracks, meshLinks, linkHistory, meshStatus } = useCivicPick('radio', 'meshMessages', 'entities', 'systemEvents', 'tracks', 'meshLinks', 'linkHistory', 'meshStatus')
+  const { radio, meshMessages, entities, systemEvents, tracks, meshLinks, linkHistory, meshStatus, connected } = useCivicPick('radio', 'meshMessages', 'entities', 'systemEvents', 'tracks', 'meshLinks', 'linkHistory', 'meshStatus', 'connected')
   const [msgFilter, setMsgFilter] = useState('')
   const [selectedConv, setSelectedConv] = useState<string>('all')
-  // 'rf' is phone-only: the radio/RF column shows as its own tab instead of
-  // stacking above the chat.
-  const [activeTab, setActiveTab] = useState<'chat' | 'fleet' | 'p25' | 'rf'>('chat')
+  // Smart default: remember last chosen tab; if none saved and Mesh is offline/empty,
+  // land on P25 Call Log rather than an empty disconnected Mesh Chat screen.
+  const [activeTab, setActiveTabState] = useState<'chat' | 'fleet' | 'p25' | 'rf'>(() => {
+    try {
+      const saved = localStorage.getItem('vertex.comms.tab')
+      if (saved === 'chat' || saved === 'fleet' || saved === 'p25') return saved
+    } catch { /* storage unavailable */ }
+    return meshStatus?.connected || meshMessages.length > 0 ? 'chat' : 'p25'
+  })
+  const setActiveTab = (tab: 'chat' | 'fleet' | 'p25' | 'rf') => {
+    setActiveTabState(tab)
+    if (tab !== 'rf') {
+      try { localStorage.setItem('vertex.comms.tab', tab) } catch { /* ignore */ }
+    }
+  }
 
   // Chat send state
   const [newMsgText, setNewMsgText] = useState('')
@@ -453,11 +460,15 @@ export function CommsPanel() {
 
   return (
     <div className="relative w-full h-full z-10 flex flex-col overflow-hidden bg-onyx-black/20 backdrop-blur-md">
-      <PageHeader icon="forum" title="Comms" status={<StatusDot label="Active" />} />
+      <PageHeader
+        icon="forum"
+        title="Comms"
+        status={<StatusDot label={connected ? (meshStatus?.connected ? 'Active' : 'P25 Live') : 'Offline'} tone={connected ? (meshStatus?.connected ? 'good' : 'warn') : 'alert'} pulse={connected} />}
+      />
       {/* ── Body: Split pane layout ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-onyx-black/5">
         {/* ── Left Column: Radio & Topology ── */}
-        <div className={`${activeTab === 'rf' ? 'flex' : 'hidden'} lg:flex order-2 lg:order-1 w-full lg:w-[420px] shrink-0 flex-col border-b lg:border-b-0 lg:border-r border-white/10 bg-onyx-black/10 lg:h-full lg:overflow-y-auto p-4 lg:p-6 gap-6 pb-4 lg:pb-36 custom-scrollbar`}>
+        <div className={`${activeTab === 'rf' ? 'flex' : 'hidden'} lg:flex order-2 lg:order-1 w-full lg:w-[340px] shrink-0 flex-col border-b lg:border-b-0 lg:border-r border-white/10 bg-onyx-black/10 lg:h-full lg:overflow-y-auto p-4 lg:p-5 gap-5 pb-4 lg:pb-6 custom-scrollbar`}>
           {/* RF Communications Card */}
           <section>
             <h3 className="section-heading mb-3 flex items-center gap-2">
@@ -543,10 +554,10 @@ export function CommsPanel() {
         {/* ── Right Column: Tabbed View (Mesh Messages, Mesh Fleet, P25 Radio Log) ── */}
         <div className={`order-1 lg:order-2 flex-1 min-w-0 flex flex-col lg:h-full p-4 lg:p-6 gap-6 ${activeTab === 'rf' ? 'pb-0 lg:pb-6' : 'pb-6'}`}>
           {/* ── Tab Switcher Header ── */}
-          <div className="flex border border-white/10 bg-white/5 rounded-sm p-1 gap-1 shrink-0 select-none">
+          <div className="flex border border-white/10 bg-white/5 p-1 gap-1 shrink-0 select-none">
             <button
               onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 rounded-sm font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'chat'
+              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'chat'
                 ? 'bg-amber-gold text-onyx-black shadow-[0_0_8px_rgba(255,184,0,0.3)]'
                 : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
                 }`}
@@ -556,7 +567,7 @@ export function CommsPanel() {
             </button>
             <button
               onClick={() => setActiveTab('fleet')}
-              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 rounded-sm font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'fleet'
+              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'fleet'
                 ? 'bg-amber-gold text-onyx-black shadow-[0_0_8px_rgba(255,184,0,0.3)]'
                 : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
                 }`}
@@ -566,7 +577,7 @@ export function CommsPanel() {
             </button>
             <button
               onClick={() => setActiveTab('p25')}
-              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 rounded-sm font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'p25'
+              className={`flex-1 py-1.5 md:py-2 px-2 md:px-3 font-mono text-[11px] font-bold uppercase tracking-wider md:tracking-widest flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all ${activeTab === 'p25'
                 ? 'bg-amber-gold text-onyx-black shadow-[0_0_8px_rgba(255,184,0,0.3)]'
                 : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
                 }`}
@@ -590,7 +601,7 @@ export function CommsPanel() {
           {activeTab === 'chat' && (
             <div className="flex flex-col gap-3 flex-1 min-h-0">
 
-              <div className="flex-1 flex flex-col border border-white/10 bg-onyx-deep/40 rounded-sm overflow-hidden min-h-0">
+              <div className="flex-1 flex flex-col border border-white/10 bg-onyx-deep/40 overflow-hidden min-h-0">
                 {/* Conversation selector */}
                 {conversations.length > 0 && (
                   <div className="flex gap-1.5 p-2 border-b border-white/10 bg-white/5 overflow-x-auto shrink-0 scrollbar-thin">
@@ -702,20 +713,20 @@ export function CommsPanel() {
                       </div>
                     ) : (
                       <div className="relative flex-1">
-                        <span className="ms text-[14px] text-amber-gold/70 absolute left-3 top-1/2 -translate-y-1/2 select-none">
+                        <span className={`ms text-[14px] absolute left-3 top-1/2 -translate-y-1/2 select-none ${meshStatus?.connected ? 'text-amber-gold/70' : 'text-on-surface-variant/50'}`}>
                           chat_bubble
                         </span>
                         <input
                           type="text"
                           placeholder={
                             !meshStatus?.connected
-                              ? 'Disconnected from Mesh...'
+                              ? 'Mesh offline — connect a MeshCore node to send messages'
                               : `Message ${selectedConv === 'all' ? 'room' : prettyConversationLabel(selectedConv, conversationNames.get(selectedConv))}...`
                           }
                           value={newMsgText}
                           onChange={e => setNewMsgText(e.target.value)}
                           disabled={sendingMsg || !meshStatus?.connected}
-                          className="w-full bg-onyx-black/40 border border-white/10 pl-9 pr-3 py-1.5 text-[12px] text-on-surface placeholder-on-surface-variant focus:outline-hidden focus:border-amber-gold/50 focus:shadow-[0_0_8px_rgba(255,184,0,0.15)] transition-all disabled:opacity-50"
+                          className="w-full bg-onyx-black/40 border border-white/10 pl-9 pr-3 py-1.5 text-[12px] text-on-surface placeholder-on-surface-variant focus:outline-hidden focus:border-amber-gold/50 focus:shadow-[0_0_8px_rgba(255,184,0,0.15)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         />
                       </div>
                     )}
@@ -738,7 +749,7 @@ export function CommsPanel() {
                         }
                         setShowFilter(!showFilter)
                       }}
-                      className={`p-1.5 border transition-colors shrink-0 flex items-center justify-center rounded-sm ${
+                      className={`p-1.5 border transition-colors shrink-0 flex items-center justify-center ${
                         showFilter
                           ? 'bg-amber-gold/10 text-amber-gold border-amber-gold/30'
                           : 'border-white/10 text-gray-400 hover:bg-white/5 hover:text-white'
@@ -780,7 +791,7 @@ export function CommsPanel() {
                               </div>
                               <div
                                 className={`
-                                max-w-[85%] px-3 py-2 rounded-lg text-[12px] leading-relaxed
+                                max-w-[85%] px-3 py-2 text-[12px] leading-relaxed
                                 ${msg.outgoing
                                     ? 'bg-amber-gold text-onyx-black rounded-tr-none'
                                     : 'bg-white/10 text-on-surface border border-white/5 rounded-tl-none'}

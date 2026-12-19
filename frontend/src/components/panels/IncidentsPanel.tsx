@@ -7,6 +7,7 @@ import { authHeaders } from '../../auth'
 import { RadioIncidents, isActive } from './RadioIncidents'
 import { EmsActivity } from './EmsActivity'
 import { PageHeader, StatTiles, type Stat } from '../common/Page'
+import { dedupeWeatherAlerts } from '../../weatherAlerts'
 import { SituationRail } from '../layout/SituationRail'
 
 function formatIncidentLocation(incident: { location?: string; lat?: number; lon?: number }): string | undefined {
@@ -165,7 +166,7 @@ export function IncidentsPanel() {
     }).catch(() => { /* best-effort */ })
   }, [])
 
-  const weatherAlerts = weather.alerts || []
+  const weatherAlerts = dedupeWeatherAlerts(weather.alerts)
   const significantTraffic = trafficIncidents.filter(isMajorTrafficIncident)
   const lowImpactTraffic = trafficIncidents.filter(inc => {
     // Only show low-impact if within 8km (roughly 5 miles)
@@ -178,12 +179,34 @@ export function IncidentsPanel() {
   )
 
   const now = Date.now()
-  const dispatch = (radioIncidents?.incidents ?? []).filter((i) => i.severity >= 3)
+  const allDispatch = radioIncidents?.incidents ?? []
+  const dispatch = allDispatch.filter((i) => i.severity >= 3)
   const dispatchActive = dispatch.filter((i) => isActive(i, now)).length
+  const routineActive = allDispatch.filter((i) => i.severity < 3 && isActive(i, now)).length
+  const [exportingSitrep, setExportingSitrep] = useState(false)
+
+  const handleDownloadSitrep = async () => {
+    setExportingSitrep(true)
+    try {
+      const res = await fetch(`${API_BASE}/sitrep?hours=24`, { headers: authHeaders() })
+      if (!res.ok) return
+      const blob = await res.blob()
+      const filename = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] ?? 'sitrep.md'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setExportingSitrep(false)
+    }
+  }
+
   const jump = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const tiles: Stat[] = [
     { label: 'Dispatch active', value: dispatchActive, tone: dispatchActive ? 'warn' : 'muted',
-      hint: `${dispatch.length} significant · 24h`, onClick: jump('sec-dispatch') },
+      hint: `${dispatch.length} significant · 24h${routineActive ? ` · +${routineActive} routine` : ''}`, onClick: jump('sec-dispatch') },
     { label: 'NWS alerts', value: weatherAlerts.length, tone: weatherAlerts.length ? 'alert' : 'muted',
       hint: weatherAlerts[0]?.event ?? 'None active', onClick: weatherAlerts.length ? jump('sec-weather') : undefined },
     { label: 'Major traffic', value: significantTraffic.length, tone: significantTraffic.length ? 'warn' : 'muted',
@@ -197,7 +220,19 @@ export function IncidentsPanel() {
       <PageHeader
         icon="report"
         title="Incidents"
-        subtitle="Dispatch, weather, traffic and system alerts"
+        subtitle="P25 dispatch log, camera correlation, weather and traffic alerts"
+        status={
+          <button
+            type="button"
+            onClick={() => void handleDownloadSitrep()}
+            disabled={exportingSitrep}
+            className="btn-ghost px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest disabled:opacity-50"
+            title="Download 24-hour Markdown SITREP"
+          >
+            <span className="ms text-[15px] leading-none" aria-hidden="true">download</span>
+            {exportingSitrep ? 'Exporting…' : 'SITREP'}
+          </button>
+        }
       />
       <div className="p-4 lg:p-6 stack-y-6">
 
@@ -210,7 +245,10 @@ export function IncidentsPanel() {
 
       <BriefingCard />
 
-      {/* 1. WEATHER ADVISORIES */}
+      {/* 1. DISPATCH INCIDENTS — primary P25 operational feed (list + correlated cameras + map) */}
+      <div id="sec-dispatch" className="scroll-mt-4"><RadioIncidents /></div>
+
+      {/* 2. WEATHER ADVISORIES */}
       {weatherAlerts.length > 0 && (
         <div id="sec-weather" className="stack-y-4 scroll-mt-4">
           <div className="flex items-center gap-2 mb-2">
@@ -223,11 +261,11 @@ export function IncidentsPanel() {
               return (
                 <article key={`wx-${idx}`} className={`border p-4 ${colorClass}`}>
                   <h4 className="text-sm font-bold uppercase mb-1">{alert.event}</h4>
-                  <p className="text-xs font-mono mb-2 opacity-80">{alert.headline}</p>
-                  <p className="text-[11px] leading-relaxed line-clamp-3 hover:line-clamp-none cursor-help transition-all">
+                  <p className="text-xs font-mono mb-2 text-on-surface/90">{alert.headline}</p>
+                  <p className="text-[11px] leading-relaxed text-on-surface/80 line-clamp-3 hover:line-clamp-none cursor-help transition-all">
                     {alert.description}
                   </p>
-                  <div className="mt-3 pt-2 border-t border-current/10 flex justify-between items-center text-[11px] font-mono uppercase">
+                  <div className="mt-3 pt-2 border-t border-white/10 flex justify-between items-center text-[11px] font-mono uppercase text-on-surface-variant">
                     <span>Severity: {alert.severity}</span>
                     <span>Expires: {new Date(alert.expires).toLocaleTimeString()}</span>
                   </div>
@@ -237,9 +275,6 @@ export function IncidentsPanel() {
           </div>
         </div>
       )}
-
-      {/* 2. DISPATCH INCIDENTS — clustered from P25 radio (list + map) */}
-      <div id="sec-dispatch" className="scroll-mt-4"><RadioIncidents /></div>
 
       <EmsActivity />
 
@@ -287,7 +322,7 @@ export function IncidentsPanel() {
                   <p className="text-[13px] font-bold text-amber-gold leading-tight">
                     {deriveIncidentTitle(incident)}
                   </p>
-                  <span className="font-mono text-[11px] text-on-surface-variant shrink-0 bg-onyx-black/60 px-1.5 py-0.5 rounded-sm">
+                  <span className="font-mono text-[11px] text-on-surface-variant shrink-0 bg-onyx-black/60 px-1.5 py-0.5 ">
                     {incident.pubDate ? new Date(incident.pubDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                   </span>
                 </div>
@@ -306,7 +341,7 @@ export function IncidentsPanel() {
                 )}
 
                 <div className="mt-auto pt-3 flex items-center justify-between border-t border-white/5">
-                  <span className="bg-amber-gold/20 text-amber-gold text-[11px] font-bold px-1.5 py-0.5 uppercase tracking-tighter rounded-sm">
+                  <span className="bg-amber-gold/20 text-amber-gold text-[11px] font-bold px-1.5 py-0.5 uppercase tracking-tighter ">
                     High Priority
                   </span>
                   {incident.link && /^https?:\/\//i.test(incident.link) && (

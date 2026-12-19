@@ -35,15 +35,16 @@ const gettingStarted = (
       </DocText>
       <DocGrid>
         <DocCard
-          icon={<AtlasIcon name="aircraft" color={COLORS.AIR} size={20} />}
-          title="Overview (Map)"
-          description="An interactive map with every live entity and environmental layer, plus search, replay, zones and annotation tools."
-          badge="Live"
+          icon="space_dashboard"
+          title="Dashboard & Wall Display"
+          description="At-a-glance triage board combining live KPIs, the tactical map, AI briefing, ranked Situation list, and a zero-scroll Wall Mode."
+          badge="Home"
         />
         <DocCard
-          icon="dashboard"
-          title="Dashboards (Pages)"
-          description="Full-screen pages for a single topic: Incidents, Infrastructure, Environment, Intel Feed, Comms, Flight Log and Event Log."
+          icon={<AtlasIcon name="aircraft" color={COLORS.AIR} size={20} />}
+          title="Tactical Map"
+          description="Full-screen interactive map with collapsible search, bottom quick-filter chips, Replay, Zones, Annotate, and the unified right inspector."
+          badge="Live"
         />
       </DocGrid>
     </DocSection>
@@ -85,45 +86,33 @@ const interfaceOverview = (
 
     <DocSection title="The Top Bar">
       <DocText>
-        The main navigation runs across the top. Each tab is a page:
+        The main navigation runs across the top. Each tab is a focused operational workspace:
       </DocText>
       <DocGrid>
-        <DocCard icon="dashboard" title="Overview" description="The live map with all layers and entities." />
-        <DocCard icon="report" title="Incidents" description="AI briefing, dispatch incidents heard on P25, weather alerts and major traffic." />
-        <DocCard icon="traffic" title="Infrastructure" description="Road closures, freeway corridors, message signs, power outages and cameras." />
-        <DocCard icon="eco" title="Environment" description="Weather, forecast, radar, air quality, fire and smoke, and local hazards." />
-        <DocCard icon="psychology" title="Intel Feed" description="Local news and emergency newswire, sorted by category." />
-        <DocCard icon="forum" title="Comms" description="Mesh chat and network, and the P25 call log with transcripts." />
-        <DocCard icon="flight" title="Flight Log" description="Every aircraft seen, with a Notable filter for special-mission aircraft." />
-        <DocCard icon="history" title="Event Log" description="A timeline of radio calls, zone crossings and anomalies, with SITREP export." />
+        <DocCard icon="space_dashboard" title="Dashboard" description="Live KPIs, slotted tactical map, AI briefing, ranked Situation feed, and recent P25 calls." />
+        <DocCard icon="map" title="Map" description="Full-screen tactical canvas with quick-filter chips and the unified Layers / Zones / Entity inspector." />
+        <DocCard icon="report" title="Incidents" description="P25 dispatch log with correlated live traffic cameras, AI briefing, weather alerts, and SITREP export." />
+        <DocCard icon="traffic" title="Infrastructure" description="Incident-correlated cameras, elevated rail & bus transit operations, roadway closures, and utilities." />
+        <DocCard icon="eco" title="Environment" description="Interactive high-res dark radar, NWS forecast, air quality, fire/smoke, and NOAA Weather Radio." />
+        <DocCard icon="forum" title="Comms" description="P25 call log with transcripts, MeshCore chat and fleet topology, and RF monitoring." />
+        <DocCard icon="flight" title="Flight Log" description="Regional airspace intelligence: close-range flights, circling/orbiting detection, notable roles, and ADS-B trails." />
+        <DocCard icon="newspaper" title="News" description="Signal-filtered local safety, weather, and transportation news (with one-click toggle to all feeds)." />
       </DocGrid>
       <DocText>
-        On the right of the bar: recent-events bell, map snapshot export, this help (the documentation button), and Settings.
+        On the right of the header: compact environmental readout chip (click to open Environment), notifications bell, Wall Display mode, map snapshot export, Documentation, and Settings. The raw system Event Log lives in the <strong>Admin Console</strong>.
       </DocText>
     </DocSection>
 
-    <DocSection title="Advisory Bar & Environment Bar" delay={100}>
+    <DocSection title="Advisory Marquee & Unified Bottom Bar" delay={100}>
       <DocList items={[
-        "Advisory bar: the ranked list of what matters right now (NWS warnings, nearby dispatch incidents, road closures, local agency notices, FAA ground stops and delays at your airports, big-event news headlines and the AI briefing). With several it scrolls them all past as a ticker; hover to pause, tap to open the list. Amber means notable, red means life-safety.",
-        "Environment bar: air quality, temperature, wind and whether any NWS alerts are active, plus the region center."
+        "Top advisory marquee: dynamically surfaces active NWS warnings, urgent dispatch, road closures, and escalating posture. Hover to pause or click to expand all active advisories.",
+        "Unified Bottom Bar: docks P25 Live radio controls, Channels/talkgroup picker, clickable live tracked entity counts (Air, Sea, Rail, Bus, APRS, Fire, Mesh, Cameras), and truthful WebSocket/service health without covering page content."
       ]} />
     </DocSection>
 
-    <DocSection title="The Left Rail" delay={150}>
+    <DocSection title="On a Phone" delay={200}>
       <DocText>
-        On the Overview, the slim rail on the left shows a live count next to each layer (aircraft, vessels, trains, APRS and so on). Click a count to show or hide that layer.
-      </DocText>
-    </DocSection>
-
-    <DocSection title="Radio Bar" delay={200}>
-      <DocText>
-        The P25 Live bar at the bottom plays radio traffic as it happens. Use <strong>Channels</strong> to choose which talkgroups you want to hear per receiver.
-      </DocText>
-    </DocSection>
-
-    <DocSection title="On a Phone" delay={250}>
-      <DocText>
-        The bottom bar has <strong>Map</strong>, <strong>Alerts</strong>, <strong>Comms</strong> and <strong>Env</strong>. Tap <strong>More</strong> for Infrastructure, Intel, Flights, System Log, Snapshot, Help and Settings. On the map, the <strong>Tools</strong> button opens Replay, Zones and Annotate.
+        The bottom bar has <strong>Map</strong>, <strong>Incidents</strong>, <strong>Comms</strong> and <strong>Env</strong>. Tap <strong>More</strong> for Infrastructure, Flight Log, News, Snapshot, Help and Settings. On the map, <strong>Tools</strong> sits right beside the search bar for Replay, Zones, Annotate and Layers.
       </DocText>
     </DocSection>
   </div>
@@ -135,7 +124,7 @@ const mapLayers = (
 
     <DocSection title="Turning Layers On and Off">
       <DocText>
-        Open <strong>Settings</strong> to switch layers. Two groups:
+        Use the bottom-left <strong>Quick Filter</strong> chips on the Map for 1-click toggles, or open <strong>Layers</strong> on the map toolbar for presets, sub-filters, opacity, 3D terrain, and custom GeoJSON/KML layers:
       </DocText>
       <DocGrid>
         <DocCard icon="layers" title="Overlays" description="Radar, Infrared Satellite, Visible Satellite, NWS Alerts, Dispatch Incidents, Lightning, Lightning Density, Fire Perimeters, Fire Danger (ODF / WA DNR), Stream Gauges, Power Outages, Zone Monitor and 3D Terrain." />
@@ -162,6 +151,8 @@ const mapLayers = (
         />
         <DocCard icon="power_off" title="Power Outages" description="Areas currently without power, sized by customers affected." />
         <DocCard icon="electric_bolt" title="Lightning Density" description="Where recent lightning strikes are concentrated." />
+        <DocCard icon="verified_user" title="Zone Monitor" description="Active geofences drawn around areas you watch." />
+        <DocCard icon="route" title="Rail Tracks & Trails" description="Optional rail line geometry and live entity movement trails." />
       </DocGrid>
     </DocSection>
 
@@ -182,9 +173,9 @@ const mapLayers = (
 
     <DocSection title="Icon Identification" delay={150}>
       <DocText>
-        Icons simplify as you zoom out: a dot when far, a ring or basic icon at medium zoom, and the full icon when close. At high zoom these are used:
+        Icons simplify as you zoom out: a dot when far, a ring or basic icon at medium zoom, and the full icon when close. Dense local transit vehicles, traffic cameras, and MeshCore nodes group into clickable count clusters at regional zoom and expand as you zoom in. At high zoom these are used:
       </DocText>
-      <div className="overflow-hidden border border-white/10 rounded-xl bg-white/2">
+      <div className="overflow-hidden border border-white/10 bg-white/2">
         <table className="w-full text-left text-[11px] font-mono">
           <thead className="bg-white/5 text-amber-gold uppercase tracking-widest font-bold">
             <tr>
@@ -197,7 +188,8 @@ const mapLayers = (
             {[
               { icon: 'aircraft',  color: COLORS.AIR,       type: 'Aircraft',        src: 'Local receiver, airplanes.live / adsb.fi, OpenSky' },
               { icon: 'vessel',    color: COLORS.SEA,       type: 'Vessel',          src: 'AIS (local or AISstream)' },
-              { icon: 'train',     color: COLORS.TRAIN,     type: 'Train',           src: 'Amtrak, TriMet MAX / WES' },
+              { icon: 'train',     color: COLORS.TRAIN,     type: 'Train',           src: 'Amtrak, regional GTFS rail' },
+              { icon: 'bus',       color: COLORS.TRAIN,     type: 'Bus',             src: 'Regional GTFS-RT transit vehicles' },
               { icon: 'tak_client',color: COLORS.TAK,       type: 'TAK Client',      src: 'ATAK / WinTAK / iTAK' },
               { icon: 'mesh',      color: COLORS.MESH,      type: 'Mesh Node',       src: 'MeshCore / Meshtastic' },
               { icon: 'aprs',      color: COLORS.APRS,      type: 'APRS Station',    src: 'Amateur radio network' },
@@ -205,7 +197,7 @@ const mapLayers = (
               { icon: 'stream',    color: COLORS.STREAM,    type: 'River Gauge',     src: 'USGS / NWPS stream gauges' },
               { icon: 'fire',      color: COLORS.FIRE,      type: 'Wildfire',        src: 'NIFC / WFIGS, EONET' },
               { icon: 'lightning', color: COLORS.LIGHTNING, type: 'Strike',          src: 'Lightning detection' },
-              { icon: 'camera',    color: COLORS.CAMERA,    type: 'Traffic Cam',     src: 'ODOT TripCheck' },
+              { icon: 'camera',    color: COLORS.CAMERA,    type: 'Traffic Cam',     src: 'Regional DOT traffic cameras' },
             ].map((item, i) => (
               <tr key={i} className="hover:bg-white/2 transition-colors">
                 <td className="px-4 py-3">

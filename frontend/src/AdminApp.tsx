@@ -6,8 +6,9 @@ import AdminDebug from './admin/AdminDebug'
 import AdminRegion from './admin/AdminRegion'
 import AdminSitrep from './admin/AdminSitrep'
 import { AlertRulesSection } from './components/layout/AlertRulesSection'
+import { EventLogPanel } from './components/panels/EventLogPanel'
 
-type Section = 'metrics' | 'users' | 'feeds' | 'region' | 'sitrep' | 'alerts' | 'debug'
+type Section = 'metrics' | 'users' | 'feeds' | 'region' | 'sitrep' | 'alerts' | 'events' | 'debug'
 
 const NAV: { id: Section; label: string; icon: string; blurb: string }[] = [
   { id: 'metrics', label: 'Health', icon: 'monitoring', blurb: 'Services, pollers, ingestion and data quality' },
@@ -16,6 +17,7 @@ const NAV: { id: Section; label: string; icon: string; blurb: string }[] = [
   { id: 'region', label: 'Region', icon: 'public', blurb: 'Where this install is, region packs and their keys' },
   { id: 'sitrep', label: 'Sitrep', icon: 'psychology', blurb: 'How well the AI briefings cover what happened' },
   { id: 'alerts', label: 'Alerts', icon: 'notifications_active', blurb: 'Rules that post webhooks and deliver briefings' },
+  { id: 'events', label: 'Events', icon: 'history', blurb: 'System, geofence and radio call audit log' },
   { id: 'debug', label: 'Debug', icon: 'bug_report', blurb: 'Probe remote feeds for silent failures' },
 ]
 
@@ -73,14 +75,14 @@ export default function AdminApp() {
             Map
           </a>
         </div>
-        <nav className="grid grid-cols-7 border-t border-white/5" aria-label="Admin sections">
+        <nav className="flex overflow-x-auto no-scrollbar border-t border-white/5" aria-label="Admin sections">
           {NAV.map(({ id, label, icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => select(id)}
               aria-current={active === id ? 'page' : undefined}
-              className={`flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider border-b-2 transition-colors ${
+              className={`shrink-0 min-w-[56px] flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider border-b-2 transition-colors ${
                 active === id
                   ? 'text-amber-gold border-amber-gold bg-amber-gold/10'
                   : 'text-on-surface-variant border-transparent hover:text-on-surface'
@@ -143,6 +145,11 @@ export default function AdminApp() {
           {active === 'alerts' && (
             <div className="max-w-2xl">
               <AlertRulesSection open />
+            </div>
+          )}
+          {active === 'events' && (
+            <div className="-mx-4 -mt-4 md:-m-6">
+              <EventLogPanel />
             </div>
           )}
           {active === 'debug' && <AdminDebug />}

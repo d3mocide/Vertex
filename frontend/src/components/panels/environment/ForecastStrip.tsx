@@ -48,7 +48,12 @@ export function ForecastStrip() {
     <div className="stack-y-3">
       {fc.hourly.length > 0 && (
         <div>
-          <div className="text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">Next 24 hours</div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">Next 24 hours</span>
+            {fc.hourly.length > 8 && (
+              <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant/60">Scroll →</span>
+            )}
+          </div>
           <div className="flex border border-white/10 bg-white/2">
             {/* Row labels stay put while the hours scroll. */}
             <div className="shrink-0 w-11 px-1 py-2 text-right font-mono text-[10px] uppercase tracking-wider text-on-surface-variant/70 border-r border-white/10" aria-hidden="true">
@@ -57,18 +62,24 @@ export function ForecastStrip() {
               <div className="mt-1 h-4 leading-4">rain</div>
               <div className="leading-4">mph</div>
             </div>
-          <div className="flex overflow-x-auto no-scrollbar flex-1 min-w-0" role="list" aria-label="Hourly forecast">
-            {fc.hourly.map((h) => (
-              <div key={h.ts} role="listitem" className="shrink-0 w-[52px] px-1 py-2 text-center border-r border-white/5 last:border-r-0">
-                <div className="font-mono text-[11px] text-on-surface-variant">{hourLabel(h.ts)}</div>
-                <div className="font-mono text-[14px] font-bold text-on-surface mt-1">{h.temp_f != null ? `${h.temp_f}°` : '—'}</div>
-                <div className={`font-mono text-[11px] mt-1 h-4 ${h.pop != null && h.pop >= RAINY ? 'text-amber-gold font-bold' : 'text-on-surface-variant'}`}>
-                  {h.pop != null && h.pop >= POP_SHOWN ? `${h.pop}%` : ''}
-                </div>
-                <div className="font-mono text-[11px] text-on-surface-variant">{h.wind_mph != null ? h.wind_mph : '—'}</div>
+            <div className="relative flex-1 min-w-0">
+              <div className="flex overflow-x-auto no-scrollbar pr-5" role="list" aria-label="Hourly forecast">
+                {fc.hourly.map((h) => (
+                  <div key={h.ts} role="listitem" className="shrink-0 w-[52px] px-1 py-2 text-center border-r border-white/5 last:border-r-0">
+                    <div className="font-mono text-[11px] text-on-surface-variant">{hourLabel(h.ts)}</div>
+                    <div className="font-mono text-[14px] font-bold text-on-surface mt-1">{h.temp_f != null ? `${h.temp_f}°` : '—'}</div>
+                    <div className={`font-mono text-[11px] mt-1 h-4 ${h.pop != null && h.pop >= RAINY ? 'text-amber-gold font-bold' : 'text-on-surface-variant'}`}>
+                      {h.pop != null && h.pop >= POP_SHOWN ? `${h.pop}%` : ''}
+                    </div>
+                    <div className="font-mono text-[11px] text-on-surface-variant">{h.wind_mph != null ? h.wind_mph : '—'}</div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+              <div
+                className="pointer-events-none absolute top-0 right-0 bottom-0 w-8 bg-linear-to-l from-onyx-deep to-transparent"
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
       )}

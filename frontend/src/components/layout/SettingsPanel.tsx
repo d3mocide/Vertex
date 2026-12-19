@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useCivicPick } from '../../store'
 import { notificationPermission, requestNotificationPermission } from '../../notifications'
-import { getUserRole, logout } from '../../auth'
+import { getUsername, getUserRole, logout } from '../../auth'
 import { ToggleRow } from './SettingsPrimitives'
 
 export function SettingsPanel() {
@@ -9,6 +9,7 @@ export function SettingsPanel() {
 
   const [notifPermission, setNotifPermission] = useState(() => notificationPermission())
   const userRole = getUserRole()
+  const username = getUsername()
 
   useEffect(() => {
     if (!settingsOpen) return
@@ -61,6 +62,12 @@ export function SettingsPanel() {
           <section>
             <h2 className="label-caps mb-3">Account</h2>
             <div className="stack-y-3">
+              {username && (
+                <div className="flex items-center justify-between px-3 py-2 border border-white/10 bg-surface-container/60">
+                  <span className="text-[11px] text-on-surface-variant uppercase tracking-wider">Signed in as</span>
+                  <span className="font-mono text-[12px] text-on-surface font-semibold truncate ml-2">{username}</span>
+                </div>
+              )}
               <button
                 onClick={() => { void logout().then(() => window.location.reload()) }}
                 className="flex items-center gap-2 w-full py-2 px-3 border border-red-emergency/30 text-red-emergency/80 hover:bg-red-emergency/10 transition-colors text-[11px] font-bold uppercase tracking-widest"
@@ -118,10 +125,6 @@ export function SettingsPanel() {
               </div>
             </section>
           )}
-
-          <p className="text-[11px] text-on-surface-variant leading-relaxed">
-            Map layers, entity types and 3D terrain are on the map: use the Layers box beside Replay, Zones and Annotate.
-          </p>
 
           {/* Developer tools — admin only */}
           {userRole === 'admin' && (

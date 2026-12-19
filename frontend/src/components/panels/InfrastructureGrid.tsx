@@ -1,22 +1,26 @@
 import { RegionalFeedStatus } from '../common/RegionalFeedStatus'
-import { useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { TrafficCamera, useCivicPick } from '../../store'
-import { triageIncidents } from '../../incidentUtils'
+import { nearestCamera, triageIncidents } from '../../incidentUtils'
+import { getDistanceMeters } from '../../layers/geoUtils'
+import { isActive } from './RadioIncidents'
 import { IncidentsNow } from './infrastructure/IncidentsNow'
 import { PlannedWork } from './infrastructure/PlannedWork'
 import { RoadStatusCard } from './infrastructure/RoadStatusCard'
 import { MessageSignsCard } from './infrastructure/MessageSignsCard'
 import { TransitCard } from './infrastructure/TransitCard'
 import { PowerCard } from './infrastructure/PowerCard'
-import { PageHeader } from '../common/Page'
+import { PageHeader, StatTiles, type Stat } from '../common/Page'
+import { MasonryGrid, MasonryItem } from '../common/MasonryGrid'
 import { useCapabilities, useContractAvailable } from '../../hooks/useCapabilities'
 
 function CctvThumbnail({
-  cam, ldi, isFavorite, onToggleFavorite,
+  cam, ldi, isFavorite, incidentBadge, onToggleFavorite,
 }: {
   cam: TrafficCamera
   ldi: boolean
   isFavorite: boolean
+  incidentBadge?: string
   onToggleFavorite: (e: React.MouseEvent) => void
 }) {
   const [imgError, setImgError] = useState(false)
@@ -100,7 +104,12 @@ function CctvThumbnail({
           )}
         </div>
       </div>
-      {ldi && cam.ldi_url && (
+      {incidentBadge && (
+        <div className="absolute top-1 right-1 bg-red-emergency/90 border border-red-emergency px-1.5 py-0.5 max-w-[70%]">
+          <span className="font-mono text-[10px] font-bold text-white uppercase truncate block">{incidentBadge}</span>
+        </div>
+      )}
+      {!incidentBadge && ldi && cam.ldi_url && (
         <div className="absolute top-1 right-1 bg-amber-gold-muted px-1 py-0.5">
           <span className="font-mono text-[11px] text-amber-gold uppercase">LDI</span>
         </div>
@@ -113,13 +122,28 @@ export function InfrastructureGrid() {
   const {
     cameras,
     trafficIncidents,
+    radioIncidents,
+    entities,
     ldiMode,
     setLdiMode,
-    selectedCamId,
     setSelectedCamId,
     favoriteCamIds,
     toggleFavoriteCam,
-  } = useCivicPick('cameras', 'trafficIncidents', 'ldiMode', 'setLdiMode', 'selectedCamId', 'setSelectedCamId', 'favoriteCamIds', 'toggleFavoriteCam')
+    setActiveTab,
+    setFocusIncidentId,
+  } = useCivicPick(
+    'cameras',
+    'trafficIncidents',
+    'radioIncidents',
+    'entities',
+    'ldiMode',
+    'setLdiMode',
+    'setSelectedCamId',
+    'favoriteCamIds',
+    'toggleFavoriteCam',
+    'setActiveTab',
+    'setFocusIncidentId',
+  )
   const [radiusKm, setRadiusKm] = useState(5)
   const [page, setPage] = useState(0)
   const PAGE_SIZE = 12
@@ -134,27 +158,119 @@ export function InfrastructureGrid() {
   const nothingHere = !hasIncidents && !hasCameras && !hasSigns && !hasCorridors && !hasOutages
   const needsKey = caps ? Object.values(caps.contracts).find((c) => c.reason === 'not_configured' && c.requires) : undefined
 
-  const closeModal = () => {
-    setSelectedCamId(null)
-  }
+  // Closures and delays near us first; roadwork/notices folded away.
+  const triage = useMemo(() => triageIncidents(trafficIncidents), [trafficIncidents])
 
-  // Filter by radius, then sort favorites to top
   const allCameras = cameras
-  const filteredCameras = allCameras
+
+  // Correlate active P25 dispatch incidents and active road incidents to their nearest traffic camera.
+  const correlated = useMemo(() => {
+    const now = Date.now()
+    const byCam = new Map<string, {
+      cam: TrafficCamera
+      kind: 'dispatch' | 'road'
+      label: string
+      where: string
+      distKm: number | null
+      incidentId?: string
+    }>()
+
+    const activeDispatch = (radioIncidents?.incidents ?? [])
+      .filter((i) => i.severity >= 3 && i.lat != null && i.lon != null && isActive(i, now))
+      .sort((a, b) => b.severity - a.severity || Date.parse(b.last_seen) - Date.parse(a.last_seen))
+
+    for (const inc of activeDispatch) {
+      const cam = nearestCamera(allCameras, inc.lat ?? undefined, inc.lon ?? undefined, 2.5)
+      if (!cam || byCam.has(cam.id)) continue
+      const distKm = inc.lat != null && inc.lon != null && cam.lat != null && cam.lon != null
+        ? getDistanceMeters(inc.lon, inc.lat, cam.lon, cam.lat) / 1000
+        : null
+      byCam.set(cam.id, {
+        cam,
+        kind: 'dispatch',
+        label: inc.nature ?? inc.category.replace(/_/g, ' '),
+        where: [inc.location, inc.city].filter(Boolean).join(' · ') || cam.name,
+        distKm,
+        incidentId: inc.id,
+      })
+    }
+
+    for (const grp of triage.now) {
+      const inc = grp.lead
+      const cam = nearestCamera(allCameras, inc.lat, inc.lon, 2.0)
+      if (!cam || byCam.has(cam.id)) continue
+      const distKm = inc.lat != null && inc.lon != null && cam.lat != null && cam.lon != null
+        ? getDistanceMeters(inc.lon, inc.lat, cam.lon, cam.lat) / 1000
+        : null
+      byCam.set(cam.id, {
+        cam,
+        kind: 'road',
+        label: grp.unplanned ? 'Road incident' : grp.kind === 'closure' ? 'Closure' : 'Delay',
+        where: inc.location || inc.title || cam.name,
+        distKm,
+      })
+    }
+    return [...byCam.values()]
+  }, [allCameras, radioIncidents, triage.now])
+
+  const correlatedById = useMemo(() => new Map(correlated.map((c) => [c.cam.id, c])), [correlated])
+
+  // Filter by radius, then sort incident-linked cameras + favorites to top
+  const filteredCameras = useMemo(() => allCameras
     .filter((cam) => !cam.dist_km || cam.dist_km <= radiusKm)
     .sort((a, b) => {
+      const aInc = correlatedById.has(a.id) ? 0 : 1
+      const bInc = correlatedById.has(b.id) ? 0 : 1
+      if (aInc !== bInc) return aInc - bInc
       const aFav = favoriteCamIds.includes(a.id) ? 0 : 1
       const bFav = favoriteCamIds.includes(b.id) ? 0 : 1
       return aFav - bFav
-    })
+    }), [allCameras, radiusKm, correlatedById, favoriteCamIds])
 
   const totalPages = Math.ceil(filteredCameras.length / PAGE_SIZE)
   const displayCameras = filteredCameras.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
-  // Closures and delays near us first; roadwork/notices folded away.
-  const triage = triageIncidents(trafficIncidents)
+  const transitCount = useMemo(() => {
+    let trains = 0
+    let buses = 0
+    for (const e of Object.values(entities)) {
+      if (e.entity_type === 'train') trains++
+      else if (e.entity_type === 'bus') buses++
+    }
+    return { trains, buses, total: trains + buses }
+  }, [entities])
 
-
+  const jump = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const tiles: Stat[] = [
+    {
+      label: 'Incident cameras',
+      value: correlated.length,
+      tone: correlated.length > 0 ? 'alert' : 'muted',
+      hint: correlated.length > 0 ? 'Matched within 2.5 km' : 'No active matches',
+      onClick: correlated.length > 0 ? jump('infra-inc-cams') : undefined,
+    },
+    {
+      label: 'On the road now',
+      value: triage.now.length,
+      tone: triage.now.some((g) => g.highlight) ? 'warn' : 'muted',
+      hint: `${triage.now.filter((g) => g.unplanned).length} unplanned · ${triage.planned.length} planned`,
+      onClick: hasIncidents ? jump('infra-roads') : undefined,
+    },
+    {
+      label: 'Active transit',
+      value: transitCount.total,
+      tone: transitCount.total > 0 ? 'accent' : 'muted',
+      hint: `${transitCount.trains} rail · ${transitCount.buses} bus`,
+      onClick: jump('infra-transit'),
+    },
+    {
+      label: 'Cameras online',
+      value: allCameras.length,
+      tone: allCameras.length > 0 ? 'good' : 'muted',
+      hint: `${favoriteCamIds.length} bookmarked`,
+      onClick: hasCameras ? jump('cctv-heading') : undefined,
+    },
+  ]
 
   return (
     <div
@@ -166,8 +282,9 @@ export function InfrastructureGrid() {
       <PageHeader
         icon="traffic"
         title="Infrastructure"
+        subtitle="Incident-correlated cameras, transit lines, roadways and utilities"
         status={hasCameras && <>
-          <span className="label-caps" title="Show the last daylight image for night cameras">LDI</span>
+          <span className="label-caps" title="Show the last daylight image (LDI) for night cameras">Daylight Img</span>
           <button
             onClick={() => setLdiMode(!ldiMode)}
             className={`
@@ -188,9 +305,11 @@ export function InfrastructureGrid() {
         </>}
       />
 
-      <div className="flex-1 overflow-y-auto p-4 pb-24 flex flex-col gap-6">
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 pb-14 lg:pb-6 flex flex-col gap-6">
 
         <RegionalFeedStatus contracts={['traffic.incidents', 'traffic.cameras', 'traffic.signs', 'traffic.corridors', 'roadwx.stations', 'outages.areas']} />
+
+        {!nothingHere && <StatTiles items={tiles} />}
 
         {nothingHere && (
           <div className="hud-panel p-6 max-w-2xl">
@@ -204,17 +323,92 @@ export function InfrastructureGrid() {
           </div>
         )}
 
-        {/* Right now: what is closed or slow, and how the roads, signs and power look */}
-        {(hasIncidents || hasCorridors || hasSigns || hasOutages) && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {hasIncidents && <IncidentsNow groups={triage.now} cameras={allCameras} onOpenCamera={setSelectedCamId} />}
+        {/* Incident-Correlated Cameras — surfaces live eyes on active dispatch & road events */}
+        {hasCameras && correlated.length > 0 && (
+          <section id="infra-inc-cams" className="scroll-mt-4" aria-labelledby="infra-inc-cams-heading">
+            <div className="flex items-center justify-between mb-3">
+              <h3 id="infra-inc-cams-heading" className="section-heading mb-0! flex items-center gap-2">
+                <span className="ms text-[16px] leading-none text-red-emergency" aria-hidden="true">videocam</span>
+                Incident-Correlated Cameras
+              </h3>
+              <span className="font-mono text-[11px] text-amber-gold uppercase tracking-widest">
+                {correlated.length} linked to active events
+              </span>
+            </div>
+            <div className={`grid grid-cols-1 gap-3 ${
+              correlated.length === 1 ? 'sm:grid-cols-1 max-w-xl'
+                : correlated.length === 2 ? 'sm:grid-cols-2'
+                  : correlated.length === 3 ? 'sm:grid-cols-2 lg:grid-cols-3'
+                    : 'sm:grid-cols-2 lg:grid-cols-4'
+            }`}>
+              {correlated.slice(0, 8).map((item) => (
+                <div key={item.cam.id} className="border border-amber-gold/35 bg-white/4 backdrop-blur-md flex flex-col">
+                  <div className="cursor-pointer" onClick={() => setSelectedCamId(item.cam.id)}>
+                    <CctvThumbnail
+                      cam={item.cam}
+                      ldi={ldiMode}
+                      isFavorite={favoriteCamIds.includes(item.cam.id)}
+                      incidentBadge={item.kind === 'dispatch' ? 'P25 DISPATCH' : 'ROAD'}
+                      onToggleFavorite={(e) => { e.stopPropagation(); toggleFavoriteCam(item.cam.id) }}
+                    />
+                  </div>
+                  <div className="px-2.5 py-2 flex items-center justify-between gap-2 border-t border-white/10">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-gold truncate">{item.label}</div>
+                      <div className="text-[11px] text-on-surface-variant truncate">{item.where}</div>
+                    </div>
+                    {item.incidentId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFocusIncidentId(item.incidentId!)
+                          setActiveTab('incidents')
+                        }}
+                        className="shrink-0 font-mono text-[10px] uppercase tracking-widest text-amber-gold hover:text-white border border-amber-gold/30 px-1.5 py-0.5"
+                      >
+                        Open →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-          <div className="flex flex-col gap-4">
-            {hasCorridors && <RoadStatusCard />}
-            {hasSigns && <MessageSignsCard />}
-            {hasOutages && <PowerCard />}
-            <TransitCard />
-          </div>
-        </div>}
+        {/* Primary Operational Grid: dynamic 2-column masonry packs cards into the shortest column */}
+        {(hasIncidents || hasCorridors || hasSigns || hasOutages) && (
+          <MasonryGrid className="lg:grid-cols-2">
+            {hasIncidents && (
+              <MasonryItem id="infra-roads">
+                <IncidentsNow groups={triage.now} cameras={allCameras} onOpenCamera={setSelectedCamId} />
+              </MasonryItem>
+            )}
+            <MasonryItem id="infra-transit">
+              <TransitCard />
+            </MasonryItem>
+            {hasCorridors && (
+              <MasonryItem>
+                <RoadStatusCard />
+              </MasonryItem>
+            )}
+            {hasIncidents && (
+              <MasonryItem>
+                <PlannedWork incidents={triage.planned} hiddenStale={triage.hiddenStale} />
+              </MasonryItem>
+            )}
+            {hasOutages && (
+              <MasonryItem>
+                <PowerCard />
+              </MasonryItem>
+            )}
+            {hasSigns && (
+              <MasonryItem>
+                <MessageSignsCard />
+              </MasonryItem>
+            )}
+          </MasonryGrid>
+        )}
 
         {/* Cameras */}
     {hasCameras && <section aria-labelledby="cctv-heading">
@@ -225,7 +419,7 @@ export function InfrastructureGrid() {
         </h3>
 
         {/* Radius filter */}
-        <div className="flex items-center gap-1 bg-surface-container-highest/50 p-0.5 rounded-sm">
+        <div className="flex items-center gap-1 bg-surface-container-highest/50 p-0.5">
           {[5, 10, 20].map((r) => (
             <button
               key={r}
@@ -250,6 +444,7 @@ export function InfrastructureGrid() {
               cam={cam}
               ldi={ldiMode}
               isFavorite={favoriteCamIds.includes(cam.id)}
+              incidentBadge={correlatedById.has(cam.id) ? 'INCIDENT' : undefined}
               onToggleFavorite={(e) => { e.stopPropagation(); toggleFavoriteCam(cam.id) }}
             />
           </div>
@@ -263,6 +458,7 @@ export function InfrastructureGrid() {
               cam={cam}
               ldi={ldiMode}
               isFavorite={favoriteCamIds.includes(cam.id)}
+              incidentBadge={correlatedById.has(cam.id) ? 'INCIDENT' : undefined}
               onToggleFavorite={(e) => { e.stopPropagation(); toggleFavoriteCam(cam.id) }}
             />
           </div>
@@ -298,9 +494,6 @@ export function InfrastructureGrid() {
         )}
       </div>
     </section>}
-
-        {/* Roadwork and notices with little impact, folded */}
-        {hasIncidents && <PlannedWork incidents={triage.planned} hiddenStale={triage.hiddenStale} />}
 
       </div>
     </div>

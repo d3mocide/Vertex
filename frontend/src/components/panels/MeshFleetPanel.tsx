@@ -93,7 +93,7 @@ export function MeshFleetPanel({ entities }: { entities: Entity[] }) {
   // Absolute empty state (no nodes at all in database)
   if (totalMeshNodes === 0) {
     return (
-      <div className="py-10 border border-dashed border-white/10 rounded-sm flex flex-col items-center justify-center opacity-30">
+      <div className="py-10 border border-dashed border-white/10 flex flex-col items-center justify-center opacity-30">
         <span className="ms text-3xl mb-2 animate-pulse">hub</span>
         <span className="text-[11px] uppercase font-mono tracking-[0.2em]">No network nodes detected</span>
       </div>
@@ -161,7 +161,7 @@ export function MeshFleetPanel({ entities }: { entities: Entity[] }) {
 
       {/* Empty State for Filtered View */}
       {rows.length === 0 && (
-        <div className="py-12 border border-dashed border-white/10 rounded-sm flex flex-col items-center justify-center opacity-45 bg-onyx-deep/20 mt-2">
+        <div className="py-12 border border-dashed border-white/10 flex flex-col items-center justify-center opacity-45 bg-onyx-deep/20 mt-2">
           <span className="ms text-2xl mb-2 text-amber-gold/60">filter_list_off</span>
           <span className="text-[11px] uppercase font-mono tracking-[0.2em] text-on-surface-variant">
             No {filterType}s detected matching filter
@@ -175,7 +175,7 @@ export function MeshFleetPanel({ entities }: { entities: Entity[] }) {
           {pageRows.map(row => (
             <div
               key={row.entity_id}
-              className="flex flex-col border border-white/10 bg-onyx-deep/30 rounded-sm hover:border-amber-gold/30 hover:bg-white/5 transition-all p-3 gap-2"
+              className="flex flex-col border border-white/10 bg-onyx-deep/30 hover:border-amber-gold/30 hover:bg-white/5 transition-all p-3 gap-2"
             >
               {/* Header: Node Name, Status, Contact Type */}
               <div className="flex items-center justify-between gap-2 min-w-0">
@@ -222,7 +222,7 @@ export function MeshFleetPanel({ entities }: { entities: Entity[] }) {
 
       {/* Pagination Footer */}
       {rows.length > PAGE_SIZE && (
-        <div className="px-3 py-2 border border-white/10 bg-white/5 flex items-center justify-between gap-2 rounded-sm mt-1">
+        <div className="px-3 py-2 border border-white/10 bg-white/5 flex items-center justify-between gap-2 mt-1">
           <span className="font-mono text-[11px] text-on-surface-variant uppercase tracking-widest">
             Showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, rows.length)} of {rows.length}
           </span>

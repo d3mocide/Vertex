@@ -130,7 +130,7 @@ export function HelpPanel() {
             <div className="lg:hidden mt-12 pt-8 border-t border-white/5 flex flex-col gap-4 pb-12">
               <button 
                 onClick={() => setMobileNavOpen(true)}
-                className="w-full py-4 border border-white/10 rounded-xl flex items-center justify-center gap-2 text-amber-gold text-[12px] font-bold uppercase tracking-widest bg-white/2"
+                className="w-full py-4 border border-white/10 flex items-center justify-center gap-2 text-amber-gold text-[12px] font-bold uppercase tracking-widest bg-white/2"
               >
                 <span className="ms">menu</span>
                 Browse Topics

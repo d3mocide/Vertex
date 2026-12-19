@@ -71,6 +71,7 @@ export function WallDisplay() {
   const t = history?.totals
   const callsThisHour = s ? s.radio_call[s.radio_call.length - 1] ?? null : null
   const life = data.situation.filter((i) => i.tone === 'red').length
+  const topSituation = data.situation[0] ?? null
   const regionLabel = regionInfo.name ? `${regionInfo.name.toUpperCase()} SECTOR` : 'SITUATIONAL AWARENESS'
 
   return (
@@ -111,7 +112,49 @@ export function WallDisplay() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        {/* Center dynamic mission-control advisory / sector status strip */}
+        <div className="hidden xl:flex flex-1 min-w-0 max-w-2xl mx-2 items-center justify-center">
+          {topSituation ? (
+            <div
+              className={`w-full px-3 py-1.5 border flex items-center gap-2.5 min-w-0 ${
+                topSituation.tone === 'red'
+                  ? 'border-red-emergency/50 bg-red-emergency/12 text-red-emergency'
+                  : topSituation.tone === 'amber'
+                    ? 'border-amber-gold/40 bg-amber-gold/8 text-amber-gold'
+                    : 'border-white/10 bg-white/4 text-on-surface'
+              }`}
+            >
+              <span className="ms text-[15px] leading-none shrink-0" aria-hidden="true">{topSituation.icon}</span>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest shrink-0 border border-current/40 px-1 py-0.5 leading-none">
+                {topSituation.source}
+              </span>
+              <span className="text-[12px] font-semibold text-white truncate min-w-0 flex-1">
+                {topSituation.title}
+                {topSituation.detail && (
+                  <span className="font-normal text-on-surface-variant"> · {topSituation.detail}</span>
+                )}
+              </span>
+              {data.situation.length > 1 && (
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider shrink-0 px-1.5 py-0.5 bg-white/8 text-on-surface">
+                  +{data.situation.length - 1} active
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="px-3.5 py-1.5 border border-white/10 bg-white/3 flex items-center gap-3 font-mono text-[11px] uppercase tracking-widest text-on-surface-variant">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-ais shrink-0" aria-hidden="true" />
+              <span className="text-green-ais font-bold">ALL SECTORS NOMINAL</span>
+              <span className="text-white/20" aria-hidden="true">·</span>
+              <span>{data.totalAircraft} AIR</span>
+              <span className="text-white/20" aria-hidden="true">·</span>
+              <span>{data.totalVessels} SEA</span>
+              <span className="text-white/20" aria-hidden="true">·</span>
+              <span>{data.meshNodeCount} MESH</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
           <div className={`px-3 py-1 border font-mono text-[12px] font-bold uppercase tracking-widest flex items-center gap-2 ${postureWallClass(data.posture)}`}>
             <span
               className={`w-2 h-2 rounded-full ${
@@ -200,7 +243,7 @@ export function WallDisplay() {
             <KpiTile size="wall" icon="cell_tower" label="Radio calls" colorClass="text-amber-p25" now={callsThisHour ?? '—'} nowLabel="this hr" total={t?.radio_call} series={s?.radio_call} />
             <KpiTile
               size="wall" icon="emergency" label="Dispatch" colorClass={life > 0 ? 'text-red-emergency' : 'text-amber-gold'}
-              now={data.activeDispatch.length} nowLabel="active" total={t?.dispatch_incident} series={s?.dispatch_incident}
+              now={data.activeSignificantDispatch.length} nowLabel="active" total={t?.dispatch_incident} series={s?.dispatch_incident}
             />
             <KpiTile size="wall" icon="hub" label="Mesh" colorClass="text-lime-rf" now={data.meshNodeCount} nowLabel="nodes" total={t?.mesh_node} totalLabel="24H" series={s?.mesh_node} />
           </div>

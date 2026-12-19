@@ -65,7 +65,6 @@ export function DesktopDashboard() {
 
   const {
     setActiveTab,
-    setWallMode,
     selectEntity,
     selectedEntityId,
     setFocusIncidentId,
@@ -77,7 +76,6 @@ export function DesktopDashboard() {
     setTrailsVisible,
   } = useCivicPick(
     'setActiveTab',
-    'setWallMode',
     'selectEntity',
     'selectedEntityId',
     'setFocusIncidentId',
@@ -144,8 +142,13 @@ export function DesktopDashboard() {
   const radioActive = data.radio?.state === 'call' || data.radio?.state === 'encrypted'
   const radioTag = data.radio?.tag || (data.radio?.tgid ? `TG ${data.radio.tgid}` : 'P25 RADIO')
 
-  const shownAir = data.notableAir.slice(0, 4)
-  const shownVessels = data.notableVessels.slice(0, 4)
+  // Dynamically allocate up to 7 total Air & Sea slots so whichever feed is quieter
+  // yields space to the busier one rather than leaving hollow space in the card.
+  const MAX_AIR_SEA = 7
+  const airLimit = Math.min(data.notableAir.length, Math.max(4, MAX_AIR_SEA - Math.min(data.notableVessels.length, 3)))
+  const vesselLimit = Math.min(data.notableVessels.length, Math.max(3, MAX_AIR_SEA - airLimit))
+  const shownAir = data.notableAir.slice(0, airLimit)
+  const shownVessels = data.notableVessels.slice(0, vesselLimit)
   const underway = data.notableVessels.filter((v) => v.underway).length
   const s = history?.series
   const t = history?.totals
@@ -158,7 +161,7 @@ export function DesktopDashboard() {
       role="region"
       aria-label="Command dashboard"
     >
-      <div className="flex flex-col gap-2.5 p-2.5 pb-24">
+      <div className="flex flex-col gap-2.5 p-2.5 pb-4">
         {/* ── KPI strip: now, the last 24 h, and the hourly shape of the day ── */}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 pointer-events-none">
           <KpiTile
@@ -181,9 +184,9 @@ export function DesktopDashboard() {
           />
           <KpiTile
             icon="emergency" label="Dispatch" colorClass={life > 0 ? 'text-red-emergency' : 'text-amber-gold'}
-            now={data.activeDispatch.length} nowLabel="active"
+            now={data.activeSignificantDispatch.length} nowLabel="active"
             total={t?.dispatch_incident} series={s?.dispatch_incident}
-            extra={`${history?.life_safety_24h ?? 0} life-safety in 24h`}
+            extra={`${Math.max(0, data.activeDispatch.length - data.activeSignificantDispatch.length)} routine · ${history?.life_safety_24h ?? 0} life-safety 24h`}
           />
           <KpiTile
             icon="hub" label="Mesh nodes" colorClass="text-lime-rf"
@@ -211,7 +214,7 @@ export function DesktopDashboard() {
         </div>
 
         {/* ── Map + briefing / situation board ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2.5 lg:h-[62vh] lg:min-h-[460px] pointer-events-none">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2.5 lg:h-[52vh] lg:min-h-[390px] lg:max-h-[520px] pointer-events-none">
           <section
             className="relative flex flex-col min-h-[340px] border border-white/15 pointer-events-none"
             aria-label="Live tactical map viewport"
@@ -222,14 +225,6 @@ export function DesktopDashboard() {
                 <h2 className="section-heading mb-0! truncate">Live Tactical Map</h2>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setWallMode(true)}
-                  className="font-mono text-[10px] uppercase tracking-widest text-amber-gold border border-amber-gold/40 px-2 py-0.5 hover:bg-amber-gold hover:text-onyx-black transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
-                  title="Switch to the passive zero-scroll wall display"
-                >
-                  Wall Mode
-                </button>
                 <CardLink label="Full Map" onClick={() => setActiveTab('safety')} />
               </div>
             </div>
@@ -316,7 +311,7 @@ export function DesktopDashboard() {
               icon="psychology"
               title="AI Briefing"
               tone={data.posture === 'HIGH' ? 'red' : data.posture === 'ELEVATED' ? 'amber' : undefined}
-              className="shrink-0 lg:max-h-[55%]"
+              className="shrink-0 lg:max-h-[60%]"
               bodyClass="overflow-y-auto custom-scrollbar"
               right={
                 <>
@@ -348,80 +343,121 @@ export function DesktopDashboard() {
           <GlassCard
             icon="radar"
             title="Notable Air & Sea"
+            bodyClass="flex flex-col"
             right={<CardLink label="Flights" onClick={() => setActiveTab('flightlog')} />}
           >
             {shownAir.length === 0 && shownVessels.length === 0 ? (
-              <div className="px-3 py-4 font-mono text-[11px] text-on-surface-variant">No flagged or airborne-nearby aircraft and no vessels in range.</div>
-            ) : (
-              <div className="divide-y divide-white/5">
-                {shownAir.map((air) => {
-                  const rm = roleMeta(air.role)
-                  const selected = selectedEntityId === air.id
-                  return (
-                    <button
-                      key={air.id}
-                      type="button"
-                      onClick={() => focusAir(air)}
-                      className={`w-full text-left px-3 py-1.5 flex items-center gap-2.5 border-l-2 transition-colors hover:bg-white/5 ${
-                        selected ? 'bg-amber-gold/10 border-l-amber-gold' : air.alert ? 'bg-red-emergency/10 border-l-red-emergency' : 'border-l-cyan-adsb/40'
-                      }`}
-                    >
-                      <span className="ms text-[15px] leading-none text-cyan-adsb shrink-0" aria-hidden="true">flight</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-[11px] font-bold text-cyan-adsb truncate">{air.callsign}</span>
-                          {air.alertLabel && (
-                            <span className="font-mono text-[9px] font-bold uppercase px-1 border border-red-emergency bg-red-emergency/15 text-red-emergency shrink-0">{air.alertLabel}</span>
-                          )}
-                          {!air.alertLabel && air.roleLabel && (
-                            <span className={`font-mono text-[9px] font-bold uppercase px-1 border shrink-0 ${rm ? `${rm.text} ${rm.border}` : 'text-on-surface-variant border-white/20'}`}>{air.roleLabel}</span>
-                          )}
-                          {air.fallbackNearby && <span className="font-mono text-[9px] uppercase text-on-surface-variant/70 shrink-0">NEAREST</span>}
-                        </div>
-                        <div className="font-mono text-[10px] text-on-surface-variant truncate">
-                          {[air.model, air.altFt != null ? `${air.altFt.toLocaleString()} ft` : null, air.speedKt != null ? `${air.speedKt} kt` : null]
-                            .filter(Boolean).join(' · ') || 'Live ADS-B track'}
-                        </div>
-                      </div>
-                      <div className={`font-mono text-[10px] shrink-0 ${selected ? 'text-amber-gold font-bold' : 'text-on-surface'}`}>
-                        {air.distKm != null ? `${air.distKm.toFixed(1)} km` : '—'}
-                      </div>
-                    </button>
-                  )
-                })}
-                {shownVessels.map((v) => {
-                  const selected = selectedEntityId === v.id
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => focusVessel(v)}
-                      className={`w-full text-left px-3 py-1.5 flex items-center gap-2.5 border-l-2 transition-colors hover:bg-white/5 ${selected ? 'bg-amber-gold/10 border-l-amber-gold' : 'border-l-green-ais/40'}`}
-                    >
-                      <span className="ms text-[15px] leading-none text-green-ais shrink-0" aria-hidden="true">sailing</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-[11px] font-bold text-green-ais truncate">{v.name}</span>
-                          {v.shipType && <span className="font-mono text-[9px] uppercase text-on-surface-variant truncate">{v.shipType}</span>}
-                        </div>
-                        <div className="font-mono text-[10px] text-on-surface-variant truncate">
-                          {[v.navStatus ?? (v.underway ? 'Underway' : 'Stationary'), v.speedKt != null ? `${v.speedKt} kt` : null, v.heading != null ? `HDG ${Math.round(v.heading)}°` : null]
-                            .filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                      <div className={`font-mono text-[10px] shrink-0 ${selected ? 'text-amber-gold font-bold' : 'text-on-surface'}`}>
-                        {v.distKm != null ? `${v.distKm.toFixed(1)} km` : '—'}
-                      </div>
-                    </button>
-                  )
-                })}
+              <div className="px-3 py-3 stack-y-2.5 flex-1 flex flex-col justify-between">
+                <div className="flex items-center gap-2 font-mono text-[11px] text-green-ais">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-ais shrink-0" aria-hidden="true" />
+                  <span>Airspace & waterways nominal — no emergency squawks or priority roles nearby.</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('flightlog')}
+                    className="text-left px-2.5 py-2 border border-white/10 bg-white/4 hover:border-cyan-adsb/60 transition-colors"
+                  >
+                    <div className="label-caps text-[10px]">24h Air Traffic</div>
+                    <div className="font-mono text-[16px] font-bold text-cyan-adsb mt-0.5 tabular-nums">
+                      {(t?.aircraft ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-on-surface-variant">aircraft</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('safety')}
+                    className="text-left px-2.5 py-2 border border-white/10 bg-white/4 hover:border-green-ais/60 transition-colors"
+                  >
+                    <div className="label-caps text-[10px]">24h Maritime</div>
+                    <div className="font-mono text-[16px] font-bold text-green-ais mt-0.5 tabular-nums">
+                      {(t?.vessel ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-on-surface-variant">vessels</span>
+                    </div>
+                  </button>
+                </div>
               </div>
+            ) : (
+              <>
+                <div className="divide-y divide-white/5 flex-1">
+                  {shownAir.map((air) => {
+                    const rm = roleMeta(air.role)
+                    const selected = selectedEntityId === air.id
+                    return (
+                      <button
+                        key={air.id}
+                        type="button"
+                        onClick={() => focusAir(air)}
+                        className={`w-full text-left px-3 py-1.5 flex items-center gap-2.5 border-l-2 transition-colors hover:bg-white/5 ${
+                          selected ? 'bg-amber-gold/10 border-l-amber-gold' : air.alert ? 'bg-red-emergency/10 border-l-red-emergency' : 'border-l-cyan-adsb/40'
+                        }`}
+                      >
+                        <span className="ms text-[15px] leading-none text-cyan-adsb shrink-0" aria-hidden="true">flight</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mono text-[11px] font-bold text-cyan-adsb truncate">{air.callsign}</span>
+                            {air.alertLabel && (
+                              <span className="font-mono text-[9px] font-bold uppercase px-1 border border-red-emergency bg-red-emergency/15 text-red-emergency shrink-0">{air.alertLabel}</span>
+                            )}
+                            {!air.alertLabel && air.roleLabel && (
+                              <span className={`font-mono text-[9px] font-bold uppercase px-1 border shrink-0 ${rm ? `${rm.text} ${rm.border}` : 'text-on-surface-variant border-white/20'}`}>{air.roleLabel}</span>
+                            )}
+                            {air.fallbackNearby && <span className="font-mono text-[9px] uppercase text-on-surface-variant/70 shrink-0">NEAREST</span>}
+                          </div>
+                          <div className="font-mono text-[10px] text-on-surface-variant truncate">
+                            {[air.model, air.altFt != null ? `${air.altFt.toLocaleString()} ft` : null, air.speedKt != null ? `${air.speedKt} kt` : null]
+                              .filter(Boolean).join(' · ') || 'Live ADS-B track'}
+                          </div>
+                        </div>
+                        <div className={`font-mono text-[10px] shrink-0 ${selected ? 'text-amber-gold font-bold' : 'text-on-surface'}`}>
+                          {air.distKm != null ? `${air.distKm.toFixed(1)} km` : '—'}
+                        </div>
+                      </button>
+                    )
+                  })}
+                  {shownVessels.map((v) => {
+                    const selected = selectedEntityId === v.id
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => focusVessel(v)}
+                        className={`w-full text-left px-3 py-1.5 flex items-center gap-2.5 border-l-2 transition-colors hover:bg-white/5 ${selected ? 'bg-amber-gold/10 border-l-amber-gold' : 'border-l-green-ais/40'}`}
+                      >
+                        <span className="ms text-[15px] leading-none text-green-ais shrink-0" aria-hidden="true">sailing</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mono text-[11px] font-bold text-green-ais truncate">{v.name}</span>
+                            {v.shipType && <span className="font-mono text-[9px] uppercase text-on-surface-variant truncate">{v.shipType}</span>}
+                          </div>
+                          <div className="font-mono text-[10px] text-on-surface-variant truncate">
+                            {[v.navStatus ?? (v.underway ? 'Underway' : 'Stationary'), v.speedKt != null ? `${v.speedKt} kt` : null, v.heading != null ? `HDG ${Math.round(v.heading)}°` : null]
+                              .filter(Boolean).join(' · ')}
+                          </div>
+                        </div>
+                        <div className={`font-mono text-[10px] shrink-0 ${selected ? 'text-amber-gold font-bold' : 'text-on-surface'}`}>
+                          {v.distKm != null ? `${v.distKm.toFixed(1)} km` : '—'}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="mt-auto px-3 py-1.5 border-t border-white/6 bg-white/2 flex items-center justify-between gap-2 font-mono text-[10px] text-on-surface-variant uppercase tracking-wider">
+                  <span>
+                    <span className="text-cyan-adsb font-bold tabular-nums">{data.totalAircraft}</span> air
+                    {t?.aircraft != null && <span className="opacity-70"> ({t.aircraft.toLocaleString()} 24h)</span>}
+                  </span>
+                  <span>
+                    <span className="text-green-ais font-bold tabular-nums">{data.totalVessels}</span> vessels · {underway} underway
+                    {t?.vessel != null && <span className="opacity-70"> ({t.vessel.toLocaleString()} 24h)</span>}
+                  </span>
+                </div>
+              </>
             )}
           </GlassCard>
 
           <GlassCard
             icon="partly_cloudy_day"
             title="Weather & Forecast"
+            bodyClass="flex flex-col"
             right={
               <>
                 {metar && (
