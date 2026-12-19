@@ -626,3 +626,60 @@ def test_highway_crash_read_twice_is_one_incident_and_not_a_nearby_addressed_cra
     incs = [i for i in extract(rows, []) if i.severity >= 3]
     assert sorted(len(i.calls) for i in incs) == [1, 2]
     assert any("Brooklyn" in (i.location or "") and len(i.calls) == 1 for i in incs)
+
+
+def test_street_only_followup_sharing_units_merges_into_addressed_fire():
+    """ASR drops the house number and mishears the street name on an on-scene follow-up,
+    but names the same engines working the addressed fire minutes earlier."""
+    inc = extract(rows_of(
+        (0, "WC Fire Disp", "Engine 50 Engine 53 Chief 6 respond to residential fire at 11520 southwest sample place cross streets are oak and pine"),
+        (9, "WC OPS 35", "calling the commercial fire residential fire task force on timothy place engine 53 truck 51 and engine 50 on scene working"),
+    ))
+    assert len(inc) == 1
+    assert inc[0].location == "11520 SW Sample Pl"
+    assert len(inc[0].calls) == 2
+    assert inc[0].status == "on_scene"
+
+
+def test_merge_nearby_located_combines_corner_property_followup_within_250m():
+    """A Fire Marshal page citing the adjacent highway address ~100 m from the main fire merges after geocoding."""
+    from radio_incidents import merge_nearby_located
+    incs = extract(rows_of(
+        (0, "CCOM FD Disp", "Engine 314 Engine 318 respond to commercial fire task force at 42135 southeast maple lane"),
+        (10, "CCOM FD 24", "Water Tender 312 respond to commercial fire at 42135 southeast maple lane"),
+        (18, "CCOM FD Disp", "Fire marshal requested for commercial fire at 42085 southeast highway 26"),
+    ))
+    assert len(incs) == 2
+    # Place the two incidents ~100 m apart (synthetic test coordinates)
+    for i in incs:
+        if "Maple" in (i.location or ""):
+            i.lat, i.lon = 40.0000, -100.0000
+        else:
+            i.lat, i.lon = 40.0001, -100.0012
+    merged = merge_nearby_located(incs)
+    assert len(merged) == 1
+    assert merged[0].location == "42135 SE Maple Ln"
+    assert len(merged[0].calls) == 3
+    assert "Fire marshal" in merged[0].markers
+    assert "Task force" in merged[0].markers
+
+
+def test_merge_nearby_located_keeps_distant_or_medical_incidents_separate():
+    from radio_incidents import merge_nearby_located
+    incs = extract(rows_of(
+        (0, "CCOM FD Disp", "Engine 10 respond to commercial fire at 100 northeast oak street"),
+        (10, "CCOM FD Disp", "Engine 20 respond to commercial fire at 900 northeast pine street"),
+    ))
+    assert len(incs) == 2
+    incs[0].lat, incs[0].lon = 40.0000, -100.0000
+    incs[1].lat, incs[1].lon = 40.0100, -100.0000  # ~1.1 km apart
+    assert len(merge_nearby_located(incs)) == 2
+
+    meds = extract(rows_of(
+        (0, "WC Fire Disp", "Engine 1 respond to unconscious person at 100 northeast oak street"),
+        (10, "WC Fire Disp", "Engine 2 respond to difficulty breathing at 105 northeast oak street"),
+    ))
+    assert len(meds) == 2
+    meds[0].lat, meds[0].lon = 40.0000, -100.0000
+    meds[1].lat, meds[1].lon = 40.0002, -100.0000  # 22 m apart, medical should not auto-merge
+    assert len(merge_nearby_located(meds)) == 2

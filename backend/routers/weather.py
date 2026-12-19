@@ -146,19 +146,22 @@ def alerts_clip(bbox):
 
 @router.get("/alerts/wms")
 async def proxy_alerts_wms(request: Request, db: AsyncSession = Depends(get_db)):
-    """Proxy NOAA alerts clipped to the effective monitoring bounds."""
-    stored = None
-    if not region_config.env_locked_by(settings):
-        row = await db.get(AppSetting, region_config.REGION_KEY)
-        stored = row.value if row else None
-    bbox = region_config.effective(settings, stored)["bbox"]
+    """Proxy NOAA alerts clipped to the effective monitoring bounds (or full tile extent when scope=wide)."""
     params = {key.lower(): value for key, value in request.query_params.items()}
+    wide = params.pop("scope", "") == "wide"
+    params.pop("clip", None)
     params.update({
         "service": "WMS", "request": "GetMap",
         "layers": "alerts:watches_warnings_advisories",
         "format": "image/png", "transparent": "true", "styles": "",
-        "clip": alerts_clip(bbox),
     })
+    if not wide:
+        stored = None
+        if not region_config.env_locked_by(settings):
+            row = await db.get(AppSetting, region_config.REGION_KEY)
+            stored = row.value if row else None
+        bbox = region_config.effective(settings, stored)["bbox"]
+        params["clip"] = alerts_clip(bbox)
     result = await _proxy_wms(GEOSERVER_WMS_URL, params)
     if result.headers.get("content-type", "").split(";")[0] != "image/png":
         return Response(content=TRANSPARENT_PNG, media_type="image/png")

@@ -49,3 +49,15 @@ async def test_upstream_xml_error_is_a_transparent_tile(monkeypatch):
     monkeypatch.setattr(weather,'_proxy_wms',AsyncMock(return_value=Response(b'upstream error',media_type='text/xml')))
     result=await weather.proxy_alerts_wms(Request({'type':'http','query_string':b''}),SimpleNamespace(get=AsyncMock()))
     assert result.body==weather.TRANSPARENT_PNG and result.media_type=='image/png'
+
+
+@pytest.mark.asyncio
+async def test_wide_scope_omits_clip_and_drops_caller_clip(monkeypatch):
+    monkeypatch.setattr(weather,'settings',settings(True))
+    proxy=AsyncMock(return_value=Response(weather.TRANSPARENT_PNG, media_type="image/png"));monkeypatch.setattr(weather,'_proxy_wms',proxy)
+    db=SimpleNamespace(get=AsyncMock())
+    request=Request({'type':'http','query_string':b'BBOX=-180,-90,180,90&CRS=EPSG:3857&SCOPE=wide&CLIP=bad'})
+    await weather.proxy_alerts_wms(request,db)
+    params=proxy.await_args.args[1]
+    assert 'clip' not in params and 'scope' not in params
+    assert params['layers']=='alerts:watches_warnings_advisories'

@@ -23,7 +23,7 @@ from child_process import run_in_child
 from incident_baseline import compute_baseline
 import incident_writeups
 import street_corrections
-from radio_incidents import extract
+from radio_incidents import extract, merge_nearby_located
 from .base import BasePoller
 
 logger = logging.getLogger(__name__)
@@ -102,6 +102,7 @@ async def load_incidents(pool, since: datetime, geocoder=None, live_lookups: int
                 inc.lat, inc.lon = entry["lat"], entry["lon"]
                 inc.location_corrected = entry.get("corrected")
                 inc.city = entry.get("city")
+        incidents = merge_nearby_located(incidents)
     tags = await geofences_for_points(pool, [(i.lat, i.lon) for i in incidents])
     for inc, names in zip(incidents, tags):
         inc.geofences = names

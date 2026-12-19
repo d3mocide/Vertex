@@ -19,6 +19,7 @@ real transcripts.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -789,7 +790,77 @@ def _link_by_units(incidents: list[Incident], loose: list[Call], chatter: list[C
             for c in u.calls:
                 _absorb(near[0], c)
             absorbed.add(id(u))
+    # Street-only incidents (no house number or intersection, e.g. ASR dropped the number and misheard
+    # the street name) that share units with a single full-address incident of compatible nature join it.
+    full_located = [i for i in located if id(i) not in absorbed and not (i.key or "").startswith("street|")]
+    for s in located:
+        if id(s) in absorbed or not (s.key or "").startswith("street|") or not s.units:
+            continue
+        s_units = _unit_keys(s.units)
+        found = [
+            i for i in full_located
+            if s_units & _unit_keys(i.units)
+            and i.first_seen - _LINK_BEFORE <= s.first_seen
+            and s.last_seen <= i.last_seen + _LINK_AFTER_SERIOUS
+            and _compatible(s.category, i.category)
+        ]
+        if len(found) == 1:
+            for c in s.calls:
+                _absorb(found[0], c)
+            absorbed.add(id(s))
     return [i for i in incidents if id(i) not in absorbed]
+
+
+_SPATIAL_MERGE_CATEGORIES = _NEARBY_LINKABLE | {"fire_alarm"}
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (math.sin(dlat / 2) ** 2
+         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2)
+    return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def merge_nearby_located(
+    incidents: list[Incident],
+    max_km: float = 0.25,
+    gap: timedelta = timedelta(minutes=90),
+) -> list[Incident]:
+    """Merge geocoded incidents of compatible non-medical categories at the same site.
+
+    Follow-ups to a corner-lot fire or crash often read the adjacent highway or side-street
+    address (e.g. a Fire Marshal page 100 m away 7 minutes later) without repeating unit IDs.
+    Once geocoded, coordinates prove they are the same scene.
+    """
+    # Primary candidates first: more calls, exact pin over approx, earlier dispatch.
+    ordered = sorted(
+        incidents,
+        key=lambda i: (len(i.calls), not i.approx, -i.first_seen.timestamp()),
+        reverse=True,
+    )
+    kept: list[Incident] = []
+    for inc in ordered:
+        merged = False
+        if inc.lat is not None and inc.lon is not None and inc.category in _SPATIAL_MERGE_CATEGORIES:
+            for target in kept:
+                if target.lat is None or target.lon is None or target.category not in _SPATIAL_MERGE_CATEGORIES:
+                    continue
+                if not _compatible(inc.category, target.category):
+                    continue
+                if inc.first_seen > target.last_seen + gap or target.first_seen > inc.last_seen + gap:
+                    continue
+                if _haversine_km(target.lat, target.lon, inc.lat, inc.lon) <= max_km:
+                    for c in inc.calls:
+                        _absorb(target, c)
+                    if not target.cross_streets and inc.location and inc.location != target.location:
+                        target.cross_streets = inc.location
+                    merged = True
+                    break
+        if not merged:
+            kept.append(inc)
+    return rank(kept)
 
 
 def rank(incidents: list[Incident]) -> list[Incident]:
