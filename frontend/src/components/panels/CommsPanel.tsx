@@ -495,19 +495,41 @@ export function CommsPanel() {
                   <div className="flex items-center gap-4 border-t border-white/5 pt-3">
                     <div className="flex-1">
                       <div className="text-[11px] text-on-surface-variant uppercase font-mono">Frequency</div>
-                      <div className="text-xs font-mono">{(radio.freq_hz! / 1_000_000).toFixed(4)} MHz</div>
+                      <div className="text-xs font-mono">
+                        {radio.freq_hz ? `${(radio.freq_hz / 1_000_000).toFixed(4)} MHz` : '—'}
+                      </div>
                     </div>
                     <div className="w-px h-6 bg-white/5" />
                     <div className="flex-1">
                       <div className="text-[11px] text-on-surface-variant uppercase font-mono">TGID</div>
-                      <div className="text-xs font-mono">{radio.tgid}</div>
+                      <div className="text-xs font-mono">{radio.tgid ?? '—'}</div>
                     </div>
                   </div>
+                  {(radio.active_channels?.length ?? 0) > 1 && (
+                    <div className="border-t border-white/5 pt-2 stack-y-1">
+                      {radio.active_channels!.slice(1).map((ch) => (
+                        <div key={`${ch.ch}-${ch.tgid}`} className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="text-amber-gold truncate">RX{ch.ch} · {ch.tag || `TG ${ch.tgid}`}</span>
+                          <span className="text-on-surface-variant shrink-0">{ch.tgid}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-[13px] text-on-surface-variant">
-                  <span className="ms text-[18px] animate-pulse" aria-hidden="true">settings_input_antenna</span>
-                  Scanning P25 — no active call
+                <div className="stack-y-1.5">
+                  <div className="flex items-center gap-2 text-[13px] text-on-surface-variant">
+                    <span className="ms text-[18px] animate-pulse" aria-hidden="true">settings_input_antenna</span>
+                    Scanning P25 — no active call
+                  </div>
+                  {p25Events[0] && (
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/5 font-mono text-[11px] text-on-surface-variant/75">
+                      <span className="truncate">
+                        Last: {(p25Events[0].details?.tag as string | undefined) || (p25Events[0].details?.tgid ? `TG ${p25Events[0].details.tgid}` : p25Events[0].summary)}
+                      </span>
+                      <span className="shrink-0">{formatAge(p25Events[0].ts)}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

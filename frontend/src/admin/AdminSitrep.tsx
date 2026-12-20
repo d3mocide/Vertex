@@ -66,7 +66,53 @@ function CoverageTrend({ rows }: { rows: BriefingRow[] }) {
 
 /** How good have the recent AI briefings been? Tracks the checks the poller scores each one on, so prompt and model
  *  changes can be judged on a run of briefings rather than one. */
+function GenerationControl() {
+  const [paused, setPaused] = useState<boolean | null>(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/admin/ai-generation`, { headers: authHeaders() })
+      if (!res.ok) throw new Error()
+      const data: { paused: boolean } = await res.json()
+      setPaused(data.paused)
+      setError('')
+    } catch { setError('Could not load AI generation control.') }
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const change = async () => {
+    if (paused === null) return
+    setSaving(true)
+    try {
+      const res = await fetch(`${API_BASE}/admin/ai-generation`, {
+        method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: !paused }),
+      })
+      if (!res.ok) throw new Error()
+      const data: { paused: boolean } = await res.json()
+      setPaused(data.paused)
+      setError('')
+    } catch { setPaused(null); setError('Could not update AI generation control. Reload to check its status.') }
+    finally { setSaving(false) }
+  }
+
+  return <AdminSection title="AI generation">
+    <div className="border border-white/10 bg-surface-container/60 p-4 space-y-3">
+      <p className="text-sm">{paused === null ? 'Loading control…' : paused ? 'Paused' : 'Enabled'} · Sitrep briefings and incident write-ups</p>
+      <p className="text-[12px] text-on-surface-variant">Pausing prevents new model requests. Requests already sent may continue on the model server. Enabling only permits generation when models are configured. Radio transcription is separate.</p>
+      <button className="btn-ghost" disabled={paused === null || saving} onClick={() => void change()}>{saving ? 'Saving…' : paused ? 'Resume generation' : 'Pause generation'}</button>
+      {error && <p role="alert" className="text-red-emergency text-sm">{error}</p>}
+    </div>
+  </AdminSection>
+}
+
 export default function AdminSitrep() {
+  return <div className="stack-y-6"><GenerationControl /><BriefingMetricsView /></div>
+}
+
+function BriefingMetricsView() {
   const [rows, setRows] = useState<BriefingRow[] | null>(null)
   const [error, setError] = useState(false)
 

@@ -5,14 +5,35 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert
 
 import admin_health
 from config import settings
-from db.models import Entity, Observation, Event
+from db.models import AppSetting, Entity, Observation, Event
 from deps import get_db, get_redis_client
 from metrics_collector import HISTORY_KEY_PREFIX, p95_from_buckets
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+class AIGenerationConfig(BaseModel):
+    paused: bool
+
+
+@router.get("/ai-generation")
+async def get_ai_generation(db: AsyncSession = Depends(get_db)):
+    setting = await db.get(AppSetting, "ai_generation")
+    value = setting.value if setting else None
+    return {"paused": value is not None and (not isinstance(value, dict) or value.get("paused") is not False)}
+
+
+@router.put("/ai-generation")
+async def set_ai_generation(body: AIGenerationConfig, db: AsyncSession = Depends(get_db)):
+    stmt = insert(AppSetting).values(key="ai_generation", value={"paused": body.paused})
+    await db.execute(stmt.on_conflict_do_update(index_elements=[AppSetting.key],
+                                                set_={"value": stmt.excluded.value, "updated_at": func.now()}))
+    await db.commit()
+    return {"paused": body.paused}
+
 
 _DEFAULT_RETENTION_DAYS = 30
 _RETENTION_KEY = "config:retention_days"

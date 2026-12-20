@@ -47,7 +47,7 @@ _PRIORITY_REFRESH_INTERVAL = 60  # re-read talkgroup priorities every 60 polls
 
 class P25Poller(BasePoller):
     name = "p25"
-    interval = 2  # 2-second poll for near-real-time metadata display
+    interval = 1  # 1-second poll for responsive metadata + fallback when audio WS is disabled
 
     def __init__(self):
         self._last_tgid: int | None = None
@@ -57,6 +57,7 @@ class P25Poller(BasePoller):
         self._op25_url: str | None = None
         self._priorities: dict[int, int] = {}  # {tgid: priority}
         self._priority_poll_counter: int = 0
+        self._http: httpx.AsyncClient | None = None
 
     async def setup(self):
         from db import get_pool
@@ -98,12 +99,13 @@ class P25Poller(BasePoller):
 
         try:
             # OP25 terminal API expects command queue JSON, same as main.js send_process().
-            async with httpx.AsyncClient(timeout=3) as client:
-                resp = await client.post(self._op25_url, json=[{
-                    "command": "update",
-                    "arg1": 0,
-                    "arg2": 0,
-                }])
+            if self._http is None or self._http.is_closed:
+                self._http = httpx.AsyncClient(timeout=2)
+            resp = await self._http.post(self._op25_url, json=[{
+                "command": "update",
+                "arg1": 0,
+                "arg2": 0,
+            }])
             raw = resp.json()
             data = _extract_state_payload(raw)
             if data is None:
@@ -187,13 +189,16 @@ def _normalize_state(data: dict) -> dict:
     else:
         state = "call" if raw_state == _STATE_CALL else "idle"
 
-    return {
+    out = {
         "tgid":    int(tgid) if tgid else None,
         "tag":     str(tag).strip(),
         "freq_hz": int(freq) if freq else None,
         "state":   state,
         "updated": _now(),
     }
+    if "active_channels" in data:
+        out["active_channels"] = data["active_channels"]
+    return out
 
 
 def _extract_state_payload(raw: object) -> dict | None:
@@ -201,12 +206,9 @@ def _extract_state_payload(raw: object) -> dict | None:
     if isinstance(raw, dict):
         return raw
     if isinstance(raw, list):
-        trunk_state = _extract_from_trunk_update(raw)
-        if trunk_state is not None:
-            return trunk_state
-
-        # New OP25 UI returns a list of json_type records; map channel_update
-        # into the legacy state shape consumed by _normalize_state.
+        # Prefer channel_update: it reflects what OP25's voice receivers (ch 0, ch 1, ...)
+        # are actually tuned to right now, whereas trunk_update lists every control-channel
+        # grant on the site (including encrypted/skipped channels).
         channel_update = None
         for item in raw:
             if isinstance(item, dict) and item.get("json_type") == "channel_update":
@@ -215,16 +217,55 @@ def _extract_state_payload(raw: object) -> dict | None:
 
         if isinstance(channel_update, dict):
             channels = channel_update.get("channels") or []
-            if channels:
-                ch_id = str(channels[0])
-                ch = channel_update.get(ch_id)
-                if isinstance(ch, dict):
-                    return {
-                        "curr_tgid": ch.get("tgid"),
-                        "curr_tag": ch.get("tag", ""),
-                        "curr_freq": ch.get("freq"),
-                        "encrypted": ch.get("encrypted", 0),
-                    }
+            active: list[dict] = []
+            fallback: dict | None = None
+            for cid in channels:
+                ch = channel_update.get(str(cid))
+                if not isinstance(ch, dict):
+                    continue
+                if fallback is None:
+                    fallback = ch
+                tgid_raw = ch.get("tgid")
+                try:
+                    tgid_int = int(tgid_raw) if tgid_raw is not None else 0
+                except (TypeError, ValueError):
+                    tgid_int = 0
+                if tgid_int > 0:
+                    freq_raw = ch.get("freq")
+                    try:
+                        freq_int = int(freq_raw) if freq_raw else None
+                    except (TypeError, ValueError):
+                        freq_int = None
+                    active.append({
+                        "ch": int(cid) if str(cid).isdigit() else 0,
+                        "tgid": tgid_int,
+                        "tag": str(ch.get("tag") or "").strip(),
+                        "freq_hz": freq_int,
+                        "encrypted": int(ch.get("encrypted") or 0),
+                    })
+            if active:
+                # Prefer an unencrypted voice call when multiple receivers are active.
+                active.sort(key=lambda c: (c["encrypted"] == 1, c["ch"]))
+                lead = active[0]
+                return {
+                    "curr_tgid": lead["tgid"],
+                    "curr_tag": lead["tag"],
+                    "curr_freq": lead["freq_hz"],
+                    "encrypted": lead["encrypted"],
+                    "active_channels": active,
+                }
+            if fallback is not None:
+                return {
+                    "curr_tgid": fallback.get("tgid"),
+                    "curr_tag": fallback.get("tag", ""),
+                    "curr_freq": fallback.get("freq"),
+                    "encrypted": fallback.get("encrypted", 0),
+                    "active_channels": [],
+                }
+
+        trunk_state = _extract_from_trunk_update(raw)
+        if trunk_state is not None:
+            return trunk_state
 
         # Fallback for older list payloads where first dict is already state.
         for item in raw:

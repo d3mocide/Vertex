@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from ai_gate import is_paused
 from bus import get_bus, set_feed
 from config import settings
 from .base import BasePoller
@@ -244,6 +245,9 @@ class AISummaryPoller(BasePoller):
         if not settings.summary_llm_model:
             return
 
+        if await is_paused():
+            return
+
         elapsed = time.time() - self._last_generated
         if time.time() - self._last_attempt < settings.summary_min_regen_s:
             return
@@ -325,6 +329,8 @@ class AISummaryPoller(BasePoller):
                 logger.warning("[summary] ignoring invalid SUMMARY_LLM_EXTRA_BODY (not a JSON object)")
         headers = {"Authorization": f"Bearer {settings.summary_llm_api_key}"} if settings.summary_llm_api_key else {}
 
+        if await is_paused():
+            return
         started = time.monotonic()
         try:
             # No retries: a multi-minute generation that failed once should not

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import httpx
 
 import incident_writeups as iw
+from ai_gate import is_paused
 from bus import get_bus
 from config import settings
 from .base import BasePoller
@@ -27,6 +28,8 @@ class IncidentWriteupPoller(BasePoller):
         self._failed: dict[str, float] = {}
 
     async def poll(self):
+        if await is_paused():
+            return
         r = await get_bus()
         inputs = json.loads(await r.get(iw.INPUT_KEY) or "{}")
         if not inputs:
@@ -45,6 +48,8 @@ class IncidentWriteupPoller(BasePoller):
             self._failed[incident_id] = time.monotonic()
             logger.warning("[incident_writeups] %s failed: %s", incident_id, str(exc) or type(exc).__name__)
             return
+        if not text:
+            return
         await r.set(iw.text_key(incident_id), json.dumps({
             "text": text, "call_count": item["call_count"], "ts": datetime.now(timezone.utc).isoformat(),
         }), ex=iw.TEXT_TTL_S)
@@ -62,6 +67,8 @@ class IncidentWriteupPoller(BasePoller):
                          {"role": "user", "content": iw.user_prompt(item, region_tz())}],
             "max_tokens": settings.incident_writeup_max_tokens,
         }
+        if await is_paused():
+            return ""
         async with httpx.AsyncClient(timeout=settings.incident_writeup_timeout_s) as client:
             resp = await client.post(_completions_url(base), json=body,
                                      headers={"Authorization": f"Bearer {key}"} if key else {})

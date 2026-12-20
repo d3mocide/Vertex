@@ -352,6 +352,14 @@ export interface NwrState {
 }
 
 // ─── Radio ────────────────────────────────────────────────────────────────────
+export interface RadioActiveChannel {
+  ch: number
+  tgid: number
+  tag: string
+  freq_hz?: number | null
+  encrypted?: number
+}
+
 export interface RadioState {
   tgid:     number | null
   tag:      string | null
@@ -359,6 +367,7 @@ export interface RadioState {
   state:    'idle' | 'call' | 'encrypted' | null
   updated:  string | null
   priority?: number | null
+  active_channels?: RadioActiveChannel[]
 }
 
 // ─── Traffic Camera ───────────────────────────────────────────────────────────
