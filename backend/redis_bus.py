@@ -104,8 +104,12 @@ async def subscribe_p25_live():
 
 
 async def get_aircraft_snapshot() -> dict | None:
+    return await get_feed("aircraft_snapshot")
+
+
+async def get_feed(key: str) -> dict | None:
     r = get_redis()
-    raw = await r.get("feed:aircraft_snapshot")
+    raw = await r.get(f"feed:{key}")
     if not raw:
         return None
     try:

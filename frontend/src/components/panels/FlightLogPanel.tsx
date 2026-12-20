@@ -634,7 +634,10 @@ function FlightMiniMap({ trailPoints, entity }: {
 
 // ─── Main Panel ───────────────────────────────────────────────────────────────
 export function FlightLogPanel() {
-  const { entities, selectedEntityId, selectEntity, acarsMessages, setActiveTab } = useCivicPick('entities', 'selectedEntityId', 'selectEntity', 'acarsMessages', 'setActiveTab')
+  const { entities, selectEntity: selectMapEntity, acarsMessages, setActiveTab } = useCivicPick('entities', 'selectEntity', 'acarsMessages', 'setActiveTab')
+  // Keep Flight Log selection local so browsing or auto-selecting here never pops up
+  // the global Map/Dashboard EntityDetail drawer when switching tabs.
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
 
   const [timeWindow,     setTimeWindow]     = useState(60)
   const [search,         setSearch]         = useState('')
@@ -976,9 +979,9 @@ export function FlightLogPanel() {
       filteredFlights[0]
     if (best) {
       autoSelectedRef.current = true
-      selectEntity(best.entityId)
+      setSelectedEntityId(best.entityId)
     }
-  }, [isMobile, selectedEntityId, filteredFlights, orbitingIds, selectEntity])
+  }, [isMobile, selectedEntityId, filteredFlights, orbitingIds])
 
   const mobileTotalPages = Math.max(1, Math.ceil(filteredFlights.length / MOBILE_PAGE_SIZE))
 
@@ -1016,13 +1019,13 @@ export function FlightLogPanel() {
   const mobileScrollRef = useRef<HTMLDivElement>(null)
   const handleSelectFlight = useCallback((entityId: string) => {
     const next = selectedEntityId === entityId ? null : entityId
-    selectEntity(next)
+    setSelectedEntityId(next)
     // On phones the map + details appear above the list; bring them into view.
     if (next && isMobile) {
       mobileScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
       document.getElementById('page-scroll')?.scrollTo({ top: 0, behavior: 'smooth' })
     }
-  }, [selectedEntityId, selectEntity, isMobile])
+  }, [selectedEntityId, isMobile])
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -1138,7 +1141,7 @@ export function FlightLogPanel() {
                     <button
                       type="button"
                       onClick={() => {
-                        selectEntity(detailEntity.entity_id)
+                        selectMapEntity(detailEntity.entity_id)
                         setActiveTab('safety')
                         requestAnimationFrame(() => flyMapTo(detailEntity.lon!, detailEntity.lat!, 12))
                       }}
@@ -1150,7 +1153,7 @@ export function FlightLogPanel() {
                   {selectedEntityId && (
                     <button
                       type="button"
-                      onClick={() => selectEntity(null)}
+                      onClick={() => setSelectedEntityId(null)}
                       className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-white transition-colors"
                       aria-label="Deselect aircraft"
                     >
@@ -1595,7 +1598,7 @@ export function FlightLogPanel() {
                       <button
                         type="button"
                         onClick={() => {
-                          selectEntity(detailEntity.entity_id)
+                          selectMapEntity(detailEntity.entity_id)
                           setActiveTab('safety')
                           requestAnimationFrame(() => flyMapTo(detailEntity.lon!, detailEntity.lat!, 12))
                         }}
@@ -1607,7 +1610,7 @@ export function FlightLogPanel() {
                     {selectedEntityId && (
                       <button
                         type="button"
-                        onClick={() => selectEntity(null)}
+                        onClick={() => setSelectedEntityId(null)}
                         className="text-on-surface-variant hover:text-white transition-colors"
                         aria-label="Deselect aircraft"
                       >

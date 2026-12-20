@@ -5,6 +5,14 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-19 — Real-time multi-receiver P25 RF Monitoring & Flight Log selection isolation
+
+- Fixed `poller/pollers/p25.py` to scan all OP25 `channel_update` receivers (`channels[0]`, `channels[1]`, …) rather than only `channels[0]`, prioritize `channel_update` over control-channel `trunk_update`, reuse a persistent HTTP client, and poll at 1 s interval; added regression tests in `poller/tests/test_p25_control.py`.
+- Updated `poller/pollers/p25_recorder.py` to publish instant call start/end transitions (`_active_channels`) directly to `feed:radio:active` as WebSocket audio frames arrive/drain on any receiver so `RF Monitoring` can react to short transmissions.
+- Hydrated `feed:radio:active` on WebSocket connect in `backend/routers/ws.py` (`backend/redis_bus.py` `get_feed()`) and updated `CommsPanel.tsx` / `storeTypes.ts` to show multi-receiver active calls and last-seen P25 talkgroup when idle.
+- Isolated `FlightLogPanel.tsx` selection into local component state so browsing or auto-selecting flights no longer leaks `EntityDetail` onto `Dashboard`/`Map`; explicit `Track on Map →` / `Map →` still selects globally and flies to the aircraft.
+- Validation: `poller/tests/test_p25_control.py` + `test_p25_recorder.py` (9 passed), `backend/tests/test_websocket_unit.py` (34 passed), `check_layer_docs.py`, `subset_icons.py --check`, `npx tsc --noEmit`, privacy scan clean, dev `frontend`/`backend`/`poller`/`radio` rebuilt and verified live.
+
 ## 2026-12-19 — Mobile & iOS PWA layout audit and fixes
 
 - Audited all mobile views and iOS standalone PWA safe-area behavior (`430×932` / `390×844` with Dynamic Island + Home Indicator).
@@ -3080,4 +3088,4 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 ## 2026-12-19 — AI generation pause control
 
 - Added a database-backed admin control for scheduled and on-demand AI briefings and incident write-ups. The poller checks it before generation; requests already sent to a model server can continue. Radio transcription is separate. Existing installs default to enabled, subject to their model configuration.
-- Checked frontend typecheck and build, Compose configuration, Python compilation, and poller and backend gate unit tests.
+- Production inspection found the briefing model unset and the optional incident write-up worker absent after startup; no production deployment was performed. Checked frontend typecheck and build, Compose configuration, Python compilation, and poller gate unit tests.

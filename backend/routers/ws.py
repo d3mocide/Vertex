@@ -8,7 +8,7 @@ from auth_middleware import _hash_api_key
 from config import settings
 from db.models import User
 from db.session import async_session_factory
-from redis_bus import subscribe_updates, subscribe_p25_live, get_all_entities, get_aircraft_snapshot
+from redis_bus import subscribe_updates, subscribe_p25_live, get_all_entities, get_aircraft_snapshot, get_feed
 from metrics_collector import ws_client_connect, ws_client_disconnect
 from security import decode_token
 
@@ -93,6 +93,13 @@ async def websocket_endpoint(ws: WebSocket):
             aircraft_snapshot = await get_aircraft_snapshot()
             if aircraft_snapshot:
                 await ws.send_json({"type": "aircraft_snapshot", "data": aircraft_snapshot})
+
+            try:
+                radio_active = await get_feed("radio:active")
+                if radio_active:
+                    await ws.send_json({"type": "radio_update", "key": "radio:active", "data": radio_active})
+            except Exception:
+                pass
 
             async def forward_redis():
                 try:

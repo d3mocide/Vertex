@@ -34,7 +34,7 @@ from pathlib import Path
 import httpx
 import websockets
 
-from bus import get_bus
+from bus import get_bus, set_feed
 from config import settings
 from db import get_pool
 from .base import BasePoller
@@ -75,6 +75,8 @@ class P25AudioRecorder(BasePoller):
         self._used_call_ids: deque[str] = deque(maxlen=200)
         self._save_tasks: set[asyncio.Task] = set()
         self._op25_url: str | None = None
+        self._http: httpx.AsyncClient | None = None
+        self._active_channels: dict[int, dict] = {}
 
     async def setup(self):
         if not settings.p25_audio_enabled:
@@ -327,8 +329,8 @@ class P25AudioRecorder(BasePoller):
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 60.0)
 
-    async def _op25_now(self, channel: int = 0) -> tuple[int, str] | None:
-        """(tgid, tag) OP25 receiver `channel` is tuned to right now, from its :8080 status."""
+    async def _op25_now(self, channel: int = 0) -> tuple[int, str, int | None] | None:
+        """(tgid, tag, freq_hz) OP25 receiver `channel` is tuned to right now, from its :8080 status."""
         try:
             if self._op25_url is None:
                 row = await get_pool().fetchrow(
@@ -336,13 +338,19 @@ class P25AudioRecorder(BasePoller):
                 self._op25_url = row["url"] if row else ""
             if not self._op25_url:
                 return None
-            async with httpx.AsyncClient(timeout=2) as client:
-                resp = await client.post(self._op25_url, json=[{"command": "update", "arg1": 0, "arg2": 0}])
+            if self._http is None or self._http.is_closed:
+                self._http = httpx.AsyncClient(timeout=2)
+            resp = await self._http.post(self._op25_url, json=[{"command": "update", "arg1": 0, "arg2": 0}])
             for msg in resp.json():
                 if msg.get("json_type") == "channel_update":
                     ch = msg.get(str(channel)) or {}
                     if ch.get("tgid"):
-                        return int(ch["tgid"]), ch.get("tag") or ""
+                        freq_raw = ch.get("freq")
+                        try:
+                            freq_hz = int(freq_raw) if freq_raw else None
+                        except (TypeError, ValueError):
+                            freq_hz = None
+                        return int(ch["tgid"]), ch.get("tag") or "", freq_hz
         except Exception as exc:
             logger.debug("[p25_rec] OP25 status query failed: %s", exc)
         return None
@@ -383,6 +391,9 @@ class P25AudioRecorder(BasePoller):
             if seg_start is not None:
                 self._spawn_save(seg_start, bytes(pcm), label)
                 await self._publish_live(b"J" + json.dumps({"ev": "end", "ch": channel}).encode())
+                if channel in self._active_channels:
+                    self._active_channels.pop(channel, None)
+                    await self._publish_radio_active()
             pcm.clear(); seg_start = None; label = None
 
     def _spawn(self, coro) -> None:
@@ -401,14 +412,50 @@ class P25AudioRecorder(BasePoller):
         except Exception as exc:
             logger.debug("[p25_rec] live publish failed: %s", exc)
 
+    async def _publish_radio_active(self) -> None:
+        """Push instant call start/end state to feed:radio:active so RF Monitoring updates in <100 ms."""
+        try:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            if self._active_channels:
+                ordered = sorted(self._active_channels.values(), key=lambda c: c["started"], reverse=True)
+                lead = ordered[0]
+                active_list = [
+                    {"ch": c["ch"], "tgid": c["tgid"], "tag": c["tag"], "freq_hz": c["freq_hz"], "encrypted": 0}
+                    for c in ordered
+                ]
+                await set_feed("radio:active", {
+                    "tgid": lead["tgid"],
+                    "tag": lead["tag"],
+                    "freq_hz": lead["freq_hz"],
+                    "state": "call",
+                    "updated": now_iso,
+                    "active_channels": active_list,
+                })
+            else:
+                await set_feed("radio:active", {
+                    "tgid": None,
+                    "tag": "Idle",
+                    "freq_hz": None,
+                    "state": "idle",
+                    "updated": now_iso,
+                    "active_channels": [],
+                })
+        except Exception as exc:
+            logger.debug("[p25_rec] radio:active publish failed: %s", exc)
+
     def _on_live_label(self, task: asyncio.Task, box: list[int], channel: int, seg_start: float) -> None:
         """Tag the call's live frames once OP25 says which talkgroup it is."""
         live = None if task.cancelled() or task.exception() else task.result()
 
-        async def _apply(tgid: int, tag: str) -> None:
+        async def _apply(tgid: int, tag: str, freq_hz: int | None = None) -> None:
             box[0] = tgid
             await self._publish_live(b"J" + json.dumps(
                 {"ev": "label", "ch": channel, "tgid": tgid, "tag": tag}).encode())
+            if tgid:
+                self._active_channels[channel] = {
+                    "ch": channel, "tgid": tgid, "tag": tag, "freq_hz": freq_hz, "started": seg_start,
+                }
+                await self._publish_radio_active()
 
         async def _from_event() -> None:
             # OP25 didn't answer: use the call-start event once it has arrived.
@@ -417,7 +464,13 @@ class P25AudioRecorder(BasePoller):
             if best and best["tgid"] and not box[0]:
                 await _apply(int(best["tgid"]), best["tag"])
 
-        self._spawn(_apply(*live) if live else _from_event())
+        if live:
+            tgid = live[0]
+            tag = live[1]
+            freq_hz = live[2] if len(live) > 2 else None
+            self._spawn(_apply(tgid, tag, freq_hz))
+        else:
+            self._spawn(_from_event())
 
     async def _save_segment(self, seg_start: float, pcm: bytes, label: asyncio.Task | None = None) -> None:
         duration_s = round(len(pcm) / 2 / _WS_RATE, 1)
@@ -434,7 +487,7 @@ class P25AudioRecorder(BasePoller):
                 live = None
         if live and live[0] != tgid:
             # OP25's own answer at audio start beats the nearest event.
-            tgid, tag = live
+            tgid, tag = live[0], live[1]
             if call_id in self._used_call_ids:
                 call_id = str(uuid.uuid4())
         started = datetime.fromtimestamp(seg_start, timezone.utc)
