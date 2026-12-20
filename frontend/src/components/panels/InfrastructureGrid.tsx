@@ -305,7 +305,7 @@ export function InfrastructureGrid() {
         </>}
       />
 
-      <div className="flex-1 overflow-y-auto p-4 lg:p-6 pb-14 lg:pb-6 flex flex-col gap-6">
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 pb-6 flex flex-col gap-6">
 
         <RegionalFeedStatus contracts={['traffic.incidents', 'traffic.cameras', 'traffic.signs', 'traffic.corridors', 'roadwx.stations', 'outages.areas']} />
 

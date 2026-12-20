@@ -1110,27 +1110,54 @@ export function FlightLogPanel() {
             {/* 1. Live Position Map — only once a flight is selected; with
                 nothing selected the page opens on the summary and the list. */}
             <section className={`border border-white/10 p-4 bg-white/5 flex-col gap-2 bg-onyx-black/35 backdrop-blur-xs shrink-0 order-1 ${selectedEntityId ? 'flex' : 'hidden'}`}>
-              <div className="flex items-center justify-between shrink-0">
-                <h3 className="section-heading flex items-center gap-2">
-                  <span className="ms text-[14px] text-cyan-adsb">map</span>
-                  {selectedEntityId && (detailEntity || replayFlights[selectedEntityId])
-                    ? (getIdent(detailEntity, 'callsign') !== '--'
-                        ? getIdent(detailEntity, 'callsign')
-                        : (replayFlights[selectedEntityId]?.display_name
-                          || selectedEntityId.split(':').pop()?.toUpperCase()
-                          || 'Selected Aircraft'))
-                    : 'Live Position'}
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <h3 className="section-heading mb-0! flex items-center gap-2 min-w-0 flex-wrap">
+                  <span className="ms text-[14px] text-cyan-adsb shrink-0">map</span>
+                  <span className="truncate">
+                    {selectedEntityId && (detailEntity || replayFlights[selectedEntityId])
+                      ? (getIdent(detailEntity, 'callsign') !== '--'
+                          ? getIdent(detailEntity, 'callsign')
+                          : (replayFlights[selectedEntityId]?.display_name
+                            || selectedEntityId.split(':').pop()?.toUpperCase()
+                            || 'Selected Aircraft'))
+                      : 'Live Position'}
+                  </span>
+                  {(selectedOrbit.orbiting || (selectedEntityId && orbitingIds.has(selectedEntityId))) && (
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 border border-amber-p25 bg-amber-p25/15 text-amber-p25">
+                      ORBITING{selectedOrbit.orbiting ? ` · ${selectedOrbit.turns}×` : ''}
+                    </span>
+                  )}
+                  {selectedEntityId && flightZones.has(selectedEntityId) && (
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 border border-lime-rf/60 bg-lime-rf/10 text-lime-rf">
+                      ZONE · {flightZones.get(selectedEntityId)}
+                    </span>
+                  )}
                 </h3>
-                {selectedEntityId && (
-                  <button
-                    type="button"
-                    onClick={() => selectEntity(null)}
-                    className="text-on-surface-variant hover:text-white transition-colors"
-                    aria-label="Deselect aircraft"
-                  >
-                    <span className="ms text-[14px]">close</span>
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {detailEntity?.lat != null && detailEntity?.lon != null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        selectEntity(detailEntity.entity_id)
+                        setActiveTab('safety')
+                        requestAnimationFrame(() => flyMapTo(detailEntity.lon!, detailEntity.lat!, 12))
+                      }}
+                      className="px-2 py-1 border border-white/15 hover:border-cyan-adsb font-mono text-[10px] uppercase tracking-widest text-on-surface-variant hover:text-cyan-adsb transition-colors"
+                    >
+                      Map →
+                    </button>
+                  )}
+                  {selectedEntityId && (
+                    <button
+                      type="button"
+                      onClick={() => selectEntity(null)}
+                      className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-white transition-colors"
+                      aria-label="Deselect aircraft"
+                    >
+                      <span className="ms text-[18px]">close</span>
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="h-64 sm:h-80 w-full overflow-hidden">
                 <MapErrorBoundary>
@@ -1212,8 +1239,10 @@ export function FlightLogPanel() {
                         isSelected={selectedEntityId === f.entityId}
                         lastSeen={f.lastSeen}
                         hasAcars={hasAcars}
-                          role={f.role}
-                          alert={f.alert}
+                        role={f.role}
+                        alert={f.alert}
+                        isOrbiting={orbitingIds.has(f.entityId)}
+                        zoneLabel={flightZones.get(f.entityId)}
                         onClick={() => handleSelectFlight(f.entityId)}
                       />
                     )

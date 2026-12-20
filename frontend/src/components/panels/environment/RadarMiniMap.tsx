@@ -372,7 +372,7 @@ export function RadarControls({ isFullHeight }: { isFullHeight?: boolean }) {
             if (!playing && frameIdx === LIVE_FRAME_IDX) setFrameIdx(0)
             setPlaying((p) => !p)
           }}
-          className={`flex items-center gap-1 px-2 py-0.5 border font-mono text-[10px] font-bold uppercase tracking-widest transition-colors shrink-0 ${
+          className={`flex items-center gap-1 px-2.5 lg:px-2 min-h-8 lg:min-h-0 py-1 lg:py-0.5 border font-mono text-[10px] font-bold uppercase tracking-widest transition-colors shrink-0 ${
             playing
               ? 'border-amber-gold bg-amber-gold text-onyx-black'
               : 'border-white/15 bg-white/5 text-on-surface hover:border-amber-gold/60 hover:text-amber-gold'
@@ -405,7 +405,7 @@ export function RadarControls({ isFullHeight }: { isFullHeight?: boolean }) {
             setPlaying(false)
             setFrameIdx(LIVE_FRAME_IDX)
           }}
-          className={`font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 border shrink-0 transition-colors ${
+          className={`font-mono text-[10px] font-bold uppercase tracking-widest px-2 lg:px-1.5 min-h-8 lg:min-h-0 py-1 lg:py-0.5 border shrink-0 transition-colors ${
             offsetMin === 0 && !playing
               ? 'border-green-ais/40 text-green-ais bg-green-ais/10'
               : 'border-amber-gold/50 text-amber-gold bg-amber-gold/10 hover:bg-amber-gold/20'
@@ -458,7 +458,7 @@ function MiniToggle({ active, onClick, icon, label }: { active: boolean; onClick
       onClick={onClick}
       aria-pressed={active}
       className={`
-        flex items-center gap-1.5 px-2 py-1 border transition-colors
+        flex items-center gap-1.5 px-2.5 lg:px-2 min-h-8 lg:min-h-0 py-1 border transition-colors shrink-0
         ${active
           ? 'bg-amber-gold/15 border-amber-gold/50 text-amber-gold'
           : 'bg-white/5 border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-on-surface'}

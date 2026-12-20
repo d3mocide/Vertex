@@ -5,6 +5,14 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-19 — Mobile & iOS PWA layout audit and fixes
+
+- Audited all mobile views and iOS standalone PWA safe-area behavior (`430×932` / `390×844` with Dynamic Island + Home Indicator).
+- Fixed root mobile bottom clearance in `App.tsx` (`pb-[calc(6.5rem+env(safe-area-inset-bottom))]`) so `Incidents`, `Infrastructure`, `Environment`, `Comms` (including Mesh Chat compose), `Flight Log`, and `News` never scroll underneath the docked `TacticalAudio` bar; removed redundant per-page `pb-14`.
+- Added an unlayered `< 1024px` 16 px font-size floor for inputs/selects/textareas in `index.css` so Tailwind `text-[11px]`/`text-[12px]` utilities cannot trigger iOS Safari focus auto-zoom; adjusted mobile `.maplibregl-ctrl-bottom-right` top clearance to `calc(var(--chrome-top) + 8.25rem)` and removed obsolete `rounded-2xl` on `.hud-panel`/`.glass-morphism`.
+- Rebalanced `MobileNav.tsx` `More` sheet to a symmetrical 3×2 grid with `env(safe-area-inset-bottom)` clearance; tightened mobile `StatTiles` (`Page.tsx`), constrained `Header.tsx` notifications dropdown width, improved mobile `EntityDetail.tsx` legibility/close target, added mobile Plane-Fence `ORBITING`/`ZONE` badges + `Map →` jump in `FlightLogPanel.tsx`, enlarged mobile touch targets in `P25CallLog.tsx`, `RadarMiniMap.tsx`, and `TacticalAudio.tsx`, and stripped stray `rounded-full` conversation chips in `CommsPanel.tsx`.
+- Validation: `python3 scripts/check_layer_docs.py` (23 layers), `python3 scripts/subset_icons.py --check` (254 icons), `cd frontend && npx tsc --noEmit && npm run build` passed, privacy scan clean, `vertex-dev-frontend-1` rebuilt and restarted.
+
 ## 2026-12-19 — Prepare v0.8.0 release
 
 - Moved shipped `Unreleased` entries in `CHANGELOG.md` into the dated `[0.8.0] - 2026-12-19` release section and left a fresh `Unreleased` header for subsequent work.

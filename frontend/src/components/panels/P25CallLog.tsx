@@ -141,7 +141,7 @@ export function P25CallLog() {
               : ` · ${calls.length}${calls.length === 200 ? '+' : ''}`
             : ''}
         </span>
-        <div className="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs justify-end">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:min-w-[180px] sm:max-w-xs justify-end">
           <div className="relative flex-1">
             <span className="ms text-[14px] text-on-surface-variant absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
               search
@@ -152,16 +152,16 @@ export function P25CallLog() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter talkgroup or transcript…"
               aria-label="Filter P25 calls"
-              className="w-full h-7 bg-onyx-black/60 border border-white/10 pl-7 pr-6 font-mono text-[11px] text-on-surface placeholder-on-surface-variant/60 focus:outline-hidden focus:border-amber-gold/60"
+              className="w-full h-9 lg:h-7 bg-onyx-black/60 border border-white/10 pl-7 pr-7 font-mono text-[11px] text-on-surface placeholder-on-surface-variant/60 focus:outline-hidden focus:border-amber-gold/60"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 lg:w-5 lg:h-5 flex items-center justify-center text-on-surface-variant hover:text-on-surface"
                 aria-label="Clear call filter"
               >
-                <span className="ms text-[13px]">close</span>
+                <span className="ms text-[14px]">close</span>
               </button>
             )}
           </div>
@@ -237,7 +237,7 @@ export function P25CallLog() {
                 <button
                   type="button"
                   onClick={() => void togglePlayCall(c.id)}
-                  className={`w-6 h-6 shrink-0 flex items-center justify-center border transition-colors ${
+                  className={`w-8 h-8 lg:w-6 lg:h-6 shrink-0 flex items-center justify-center border transition-colors ${
                     isPlaying
                       ? 'border-amber-gold bg-amber-gold text-onyx-black'
                       : hasErr
@@ -247,11 +247,11 @@ export function P25CallLog() {
                   title={isPlaying ? 'Pause recording' : hasErr ? 'Audio unavailable' : 'Play recorded call'}
                   aria-label={isPlaying ? `Pause call ${c.tag || c.tgid}` : `Play call ${c.tag || c.tgid}`}
                 >
-                  <span className={`ms text-[14px] leading-none ${isLoading ? 'animate-pulse' : ''}`} aria-hidden="true">
+                  <span className={`ms text-[16px] lg:text-[14px] leading-none ${isLoading ? 'animate-pulse' : ''}`} aria-hidden="true">
                     {isPlaying ? 'pause' : 'play_arrow'}
                   </span>
                 </button>
-                <span className="font-mono text-[12px] text-on-surface-variant shrink-0 w-22">{hhmmss(c.started_at)}</span>
+                <span className="font-mono text-[11px] lg:text-[12px] text-on-surface-variant shrink-0">{hhmmss(c.started_at)}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedTg(selectedTg === String(c.tgid) ? 'all' : String(c.tgid))}
@@ -264,7 +264,7 @@ export function P25CallLog() {
                   {c.duration_s != null ? `${Math.round(c.duration_s)}s` : ''}
                 </span>
               </div>
-              <p className={`mt-1 pl-8.5 text-[13px] leading-snug ${text ? 'text-on-surface-variant' : 'text-on-surface-variant/50 italic'}`}>
+              <p className={`mt-1 pl-10.5 lg:pl-8.5 text-[13px] leading-snug ${text ? 'text-on-surface-variant' : 'text-on-surface-variant/50 italic'}`}>
                 {text ? `“${text}”` : c.transcription == null ? 'Transcribing…' : 'No speech detected'}
               </p>
             </li>

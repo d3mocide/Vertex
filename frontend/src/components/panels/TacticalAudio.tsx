@@ -574,7 +574,7 @@ export function TacticalAudio() {
             <button
               onClick={toggle}
               disabled={loading}
-              className={`w-8 h-8 border border-amber-gold flex items-center justify-center transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-white ${loading ? 'bg-amber-gold-muted text-onyx-black cursor-wait opacity-80' : playing ? 'bg-amber-gold text-onyx-black hover:bg-amber-gold/90 shadow-gold-sm' : 'text-amber-gold hover:bg-amber-gold/10'}`}
+              className={`w-9 h-9 lg:w-8 lg:h-8 border border-amber-gold flex items-center justify-center transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-white ${loading ? 'bg-amber-gold-muted text-onyx-black cursor-wait opacity-80' : playing ? 'bg-amber-gold text-onyx-black hover:bg-amber-gold/90 shadow-gold-sm' : 'text-amber-gold hover:bg-amber-gold/10'}`}
               aria-label={playing ? 'Pause' : 'Play'}
             >
               <span className="ms text-[20px] leading-none" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -630,7 +630,7 @@ export function TacticalAudio() {
             onClick={() => setShowChannels(!showChannels)}
             aria-label="Channels"
             aria-expanded={showChannels}
-            className={`flex items-center gap-1.5 px-2.5 h-8 border border-amber-gold/35 text-[10px] font-mono font-bold tracking-widest uppercase transition-colors shrink-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${showChannels ? 'bg-amber-gold text-onyx-black border-amber-gold' : 'text-amber-gold hover:bg-amber-gold/10 hover:border-amber-gold/60'}`}
+            className={`flex items-center gap-1.5 px-2.5 h-9 lg:h-8 border border-amber-gold/35 text-[10px] font-mono font-bold tracking-widest uppercase transition-colors shrink-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${showChannels ? 'bg-amber-gold text-onyx-black border-amber-gold' : 'text-amber-gold hover:bg-amber-gold/10 hover:border-amber-gold/60'}`}
           >
             <span className="ms text-[14px] leading-none" aria-hidden="true">format_list_bulleted</span>
             <span className="hidden md:inline">CHANNELS</span>

@@ -607,9 +607,9 @@ export function CommsPanel() {
                   <div className="flex gap-1.5 p-2 border-b border-white/10 bg-white/5 overflow-x-auto shrink-0 scrollbar-thin">
                     <button
                       onClick={() => setSelectedConv('all')}
-                      className={`font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ${selectedConv === 'all'
-                        ? 'bg-amber-gold text-onyx-black font-bold'
-                        : 'bg-white/10 text-on-surface-variant hover:bg-white/20'
+                      className={`font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 border whitespace-nowrap shrink-0 transition-colors ${selectedConv === 'all'
+                        ? 'bg-amber-gold text-onyx-black border-amber-gold font-bold'
+                        : 'bg-white/5 text-on-surface-variant border-white/10 hover:bg-white/15'
                         }`}
                     >
                       All
@@ -618,9 +618,9 @@ export function CommsPanel() {
                       <button
                         key={conv.key}
                         onClick={() => setSelectedConv(conv.key)}
-                        className={`font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ${selectedConv === conv.key
-                          ? 'bg-amber-gold text-onyx-black font-bold'
-                          : 'bg-white/10 text-on-surface-variant hover:bg-white/20'
+                        className={`font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 border whitespace-nowrap shrink-0 transition-colors ${selectedConv === conv.key
+                          ? 'bg-amber-gold text-onyx-black border-amber-gold font-bold'
+                          : 'bg-white/5 text-on-surface-variant border-white/10 hover:bg-white/15'
                           }`}
                       >
                         {conv.label}

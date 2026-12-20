@@ -101,7 +101,7 @@ function Dashboard() {
   return (
     <MapViewportContext.Provider value={mapViewportValue}>
     <div
-      className={`dark h-full w-full overflow-hidden flex flex-col font-body text-sm antialiased bg-onyx-black text-on-surface lg:pt-safe-chrome ${wallMode ? 'pb-0' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0'}`}
+      className={`dark h-full w-full overflow-hidden flex flex-col font-body text-sm antialiased bg-onyx-black text-on-surface lg:pt-safe-chrome ${wallMode ? 'pb-0' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0'}`}
       data-mode={mode}
     >
       {/* Ambient grid and light behind panels and frosted chrome (painted before the map,
@@ -176,10 +176,10 @@ function Dashboard() {
           </>
         )}
 
-        {/* Page scroller — desktop bottom bar is docked outside the scroller,
-            mobile reserves space for the docked audio bar above MobileNav. */}
+        {/* Page scroller — root reserves space for MobileNav + TacticalAudio on mobile,
+            and desktop docks TacticalAudio outside the workspace flex column. */}
         {activeTab !== 'safety' && activeTab !== 'dashboard' && (
-          <div id="page-scroll" className="absolute inset-0 z-10 bg-onyx-black/55 backdrop-blur-xs overflow-y-auto pb-14 lg:pb-4">
+          <div id="page-scroll" className="absolute inset-0 z-10 bg-onyx-black/55 backdrop-blur-xs overflow-y-auto pb-0 lg:pb-4">
             {activeTab === 'infrastructure' && <InfrastructureGrid />}
             {activeTab === 'environment'    && <EnvironmentPanel   />}
             {activeTab === 'intel'          && <IntelPanel         />}

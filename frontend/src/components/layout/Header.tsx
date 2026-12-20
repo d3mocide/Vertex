@@ -23,7 +23,7 @@ function NotificationsDropdown({ events, onClose }: { events: SystemEvent[]; onC
 
   return (
     <div
-      className="absolute right-0 top-full mt-2 w-80 bg-onyx-deep border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50"
+      className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-1.5rem))] bg-onyx-deep border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50"
       role="menu"
       aria-label="Recent events"
     >
