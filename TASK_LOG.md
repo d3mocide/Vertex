@@ -3075,3 +3075,9 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
   - Added right-edge fade and scroll hint to `Next 24 hours` forecast strip (`frontend/src/components/panels/environment/ForecastStrip.tsx`).
   - Displayed signed-in username under Account in Settings (`frontend/src/components/layout/SettingsPanel.tsx`).
   - Validated with `scripts/subset_icons.py --check`, `npx tsc --noEmit`, `npm run build`, and privacy hygiene scan.
+
+
+## 2026-12-19 — AI generation pause control
+
+- Added a database-backed admin control for scheduled and on-demand AI briefings and incident write-ups. The poller checks it before generation; requests already sent to a model server can continue. Radio transcription is separate. Existing installs default to enabled, subject to their model configuration.
+- Checked frontend typecheck and build, Compose configuration, Python compilation, and poller and backend gate unit tests.

@@ -6,6 +6,16 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.8.2] - 2026-12-19
+
+### Added
+
+- Add an admin control to pause and resume AI briefing and incident write-up generation. The setting survives restarts; requests already sent to a model server may continue. Radio transcription is unaffected. Existing installations keep their model configuration and generation remains enabled unless paused.
+
+### Upgrade notes
+
+- To use the control with models currently disabled in the environment, pause generation in the admin Sitrep page first, restore the model settings, and restart the poller. Resume generation in the app when ready.
+
 ## [0.8.1] - 2026-12-19
 
 ### Fixed
