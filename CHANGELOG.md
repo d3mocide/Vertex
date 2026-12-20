@@ -6,6 +6,12 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.8.1] - 2026-12-19
+
+### Fixed
+
+- Fix mobile/iOS PWA bottom-bar overlap by reserving full clearance for `TacticalAudio` + `MobileNav` + `env(safe-area-inset-bottom)` across all operational pages, enforce a 16 px font-size floor on mobile inputs/selects to prevent iOS Safari focus auto-zoom, balance the `More` sheet grid with Home Indicator clearance, bring Plane-Fence badges and `Map →` jump links to mobile `Flight Log`, widen mobile touch targets on P25 playback/radar loop/entity close controls, and tighten narrow-screen `StatTiles` and MapLibre zoom clearance.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added

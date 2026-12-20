@@ -156,7 +156,7 @@
 
 @utility hud-panel {
   /* Glassmorphism panels */
-  @apply bg-white/3 border border-white/10 backdrop-blur-md rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)];
+  @apply bg-white/3 border border-white/10 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.4)];
 }
 
 @utility hud-panel-glow {
@@ -166,7 +166,7 @@
 }
 
 @utility glass-morphism {
-  @apply bg-white/3 border border-white/10 backdrop-blur-md rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)];
+  @apply bg-white/3 border border-white/10 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.4)];
 }
 
 @utility map-overlay-card {
@@ -526,13 +526,19 @@
 }
 
 @media (max-width: 1023px) {
+  /* Prevent iOS Safari / standalone PWA focus auto-zoom on any text input or select,
+     even when components apply compact Tailwind text-[11px]/text-[12px] utilities. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   .maplibregl-ctrl-bottom-right {
     bottom: auto !important;
     /* Drop the zoom/compass control clear of the full top chrome stack:
-     status-bar safe area + advisory bar + header + env bar. Using the
-     safe-area inset keeps the zoom-in button visible under the notch /
-     Dynamic Island instead of hiding behind the env bar. */
-    top: calc(var(--chrome-top) + 7.5rem) !important;
+     status-bar safe area + header + advisory bar + mobile search bar. */
+    top: calc(var(--chrome-top) + 8.25rem) !important;
     right: calc(env(safe-area-inset-right, 0px) + 0.5rem) !important;
   }
 }

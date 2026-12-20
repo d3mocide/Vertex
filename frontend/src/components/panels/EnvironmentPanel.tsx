@@ -157,7 +157,7 @@ export function EnvironmentPanel() {
           )}</span>}
       />
 
-      <div className="flex-1 overflow-y-auto min-h-0 pb-14 lg:pb-6">
+      <div className="flex-1 overflow-y-auto min-h-0 pb-6">
         <div className="p-4 lg:p-6 stack-y-4">
           <RegionalFeedStatus contracts={['fire.danger', 'roadwx.stations']} />
           {statusBlock}

@@ -217,7 +217,7 @@ export function EntityDetail() {
 
   return (
     <aside
-      className="absolute top-0 lg:top-3 left-0 lg:left-auto right-0 lg:right-4 hud-panel w-full lg:w-80 z-60 flex flex-col max-h-[55vh] lg:max-h-[calc(100%-1.5rem)]"
+      className="absolute top-0 lg:top-3 left-0 lg:left-auto right-0 lg:right-4 hud-panel bg-onyx-deep/95! lg:bg-white/3! w-full lg:w-80 z-60 flex flex-col max-h-[58vh] lg:max-h-[calc(100%-1.5rem)]"
       aria-label={`Entity detail: ${entity.display_name ?? entity.entity_id}`}
       role="complementary"
     >
@@ -238,10 +238,10 @@ export function EntityDetail() {
           </div>
           <button
             onClick={() => selectEntity(null)}
-            className="text-on-surface-variant hover:text-amber-gold transition-colors shrink-0 p-0.5 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
+            className="w-9 h-9 lg:w-7 lg:h-7 flex items-center justify-center text-on-surface-variant hover:text-amber-gold transition-colors shrink-0 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold"
             aria-label="Close entity detail"
           >
-            <span className="ms text-[18px] leading-none">close</span>
+            <span className="ms text-[20px] lg:text-[18px] leading-none">close</span>
           </button>
         </div>
         

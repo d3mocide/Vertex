@@ -75,17 +75,17 @@ export function StatTiles({ items, className = '' }: { items: Stat[]; className?
     <div className={`grid grid-cols-2 ${items.length >= 4 ? 'lg:grid-cols-4' : items.length === 3 ? 'lg:grid-cols-3' : ''} gap-2 ${className}`}>
       {items.map((s) => {
         const body = (
-          <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
             <div className="min-w-0">
-              <div className="label-caps truncate">{s.label}</div>
-              {s.hint && <div className="text-[11px] text-on-surface-variant mt-0.5 truncate">{s.hint}</div>}
+              <div className="label-caps text-[10px] sm:text-[11px] truncate">{s.label}</div>
+              {s.hint && <div className="text-[10px] sm:text-[11px] text-on-surface-variant mt-0.5 truncate">{s.hint}</div>}
             </div>
-            <div className={`font-mono text-[22px] lg:text-[24px] font-bold leading-none tabular-nums shrink-0 ${TONE_TEXT[s.tone ?? 'default']}`}>
+            <div className={`font-mono text-[18px] sm:text-[22px] lg:text-[24px] font-bold leading-none tabular-nums shrink-0 ${TONE_TEXT[s.tone ?? 'default']}`}>
               {s.value}
             </div>
           </div>
         )
-        const cls = `text-left px-3.5 py-2.5 border bg-white/4 backdrop-blur-md ${s.active ? 'border-amber-gold' : 'border-white/10'}`
+        const cls = `text-left px-2.5 py-2 sm:px-3.5 sm:py-2.5 border bg-white/4 backdrop-blur-md ${s.active ? 'border-amber-gold' : 'border-white/10'}`
         return s.onClick ? (
           <button key={s.label} type="button" onClick={s.onClick} aria-pressed={s.active} className={`${cls} hover:border-amber-gold/60 transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold`}>
             {body}

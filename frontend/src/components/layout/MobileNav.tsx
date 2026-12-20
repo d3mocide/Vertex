@@ -33,33 +33,37 @@ export function MobileNav() {
             className="absolute inset-0 bg-onyx-black/80 backdrop-blur-xs"
             onClick={() => setShowMore(false)}
           />
-          <div className="absolute bottom-0 left-0 right-0 bg-onyx-deep border-t border-white/10 p-6 pb-17 animate-in slide-in-from-bottom duration-300">
-            <div className="flex items-center justify-between mb-6">
+          <div className="absolute bottom-0 left-0 right-0 bg-onyx-deep border-t border-white/10 p-5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-300">
+            <div className="flex items-center justify-between mb-4">
               <span className="label-caps text-amber-gold">// OPS CHANNELS</span>
-              <button onClick={() => setShowMore(false)} className="text-on-surface-variant">
+              <button
+                onClick={() => setShowMore(false)}
+                className="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-white transition-colors"
+                aria-label="Close menu"
+              >
                 <span className="ms text-[20px]">close</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               {SECONDARY_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => handleTabClick(tab.id)}
-                  className={`flex items-center gap-3 p-4 border transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 border transition-colors ${
                     activeTab === tab.id 
                       ? 'bg-amber-gold/10 border-amber-gold text-amber-gold' 
                       : 'bg-white/3 border-white/5 text-on-surface-variant hover:text-white'
                   }`}
                 >
-                  <span className="ms text-[20px]">{tab.icon}</span>
-                  <span className="text-[11px] font-bold tracking-widest uppercase">{tab.label}</span>
+                  <span className="ms text-[20px]" aria-hidden="true">{tab.icon}</span>
+                  <span className="text-[10px] font-bold tracking-widest uppercase text-center leading-tight">{tab.label}</span>
                 </button>
               ))}
             </div>
 
             {/* Tools that live in the desktop header */}
-            <div className="grid grid-cols-3 gap-3 mt-3">
+            <div className="grid grid-cols-3 gap-2.5 mt-2.5">
               {[
                 { icon: 'photo_camera', label: 'Snapshot', run: () => exportDashboardSnapshot() },
                 { icon: 'help_outline', label: 'Help',     run: () => setHelpOpen(true) },
@@ -68,10 +72,10 @@ export function MobileNav() {
                 <button
                   key={a.label}
                   onClick={() => { setShowMore(false); a.run() }}
-                  className="flex flex-col items-center gap-1.5 py-3 border bg-white/3 border-white/5 text-on-surface-variant hover:text-white transition-colors"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 border bg-white/3 border-white/5 text-on-surface-variant hover:text-white transition-colors"
                 >
                   <span className="ms text-[20px]" aria-hidden="true">{a.icon}</span>
-                  <span className="text-[11px] font-bold tracking-widest uppercase">{a.label}</span>
+                  <span className="text-[10px] font-bold tracking-widest uppercase">{a.label}</span>
                 </button>
               ))}
             </div>
