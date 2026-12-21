@@ -1,6 +1,6 @@
 fastapi==0.167.0
 pyyaml==6.0.4
-starlette==1.10.0
+starlette==1.11.0
 uvicorn[standard]==0.56.0
 sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
