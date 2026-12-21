@@ -2,7 +2,7 @@ faster-whisper==1.2.1
 # PyAV 19 removed an argument used by faster-whisper 1.2.1.
 av==18.1.1
 asyncpg==0.32.0
-redis[hiredis]==8.2.0
+redis[hiredis]==8.2.1
 pydantic-settings==2.16.4
 requests==2.34.2
-litellm==1.113.2
+litellm==1.114.1
