@@ -71,7 +71,8 @@ def normalise(text: str) -> str:
     """Lower-case, spell numbers as digits, collapse whitespace, drop punctuation noise."""
     t = text.lower()
     t = re.sub(r"(\d),(\d{3})\b", r"\1\2", t)          # 12,345 -> 12345
-    t = re.sub(r"\b\d(?:-\d){2,6}\b", lambda m: m.group(0).replace("-", ""), t)   # "2-0-3-0-5" read digit by digit -> 20305
+    # Digits read one by one: "2-0-3-0-5" -> 20305, "Engine 5-3" -> engine 53 (the P25 speech model writes them this way).
+    t = re.sub(r"\b\d(?:-\d){1,6}\b", lambda m: m.group(0).replace("-", ""), t)
     t = _NUM_RUN.sub(lambda m: " " + _words_to_digits(m.group(0)) + " ", t)
     for word, ordinal in _ORDINALS.items():
         t = re.sub(rf"\b{word}\b", ordinal, t)
