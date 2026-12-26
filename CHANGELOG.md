@@ -6,6 +6,10 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+### Fixed
+
+- Read P25 unit and call numbers that the transcript writes digit by digit with a dash ("Engine 5-3", "5-2 copies") as one number (Engine 53). Before, only dashed numbers of three or more digits were joined, so a two-digit unit was read as its first digit.
+
 ## [0.8.2] - 2026-12-19
 
 ### Added

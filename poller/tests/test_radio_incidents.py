@@ -32,6 +32,8 @@ def call(text, minutes=0, tag="MC Fire Disp"):
     ("two seven one eight east burnside street", "2718 east burnside street"),
     ("forty four", "44"),
     ("3355 Southeast, 70th Avenue", "3355 southeast 70th avenue"),
+    ("Engine 5-3, copy.", "engine 53 copy"),
+    ("1-2-1, stage cancel.", "121 stage cancel"),
 ])
 def test_normalise_numbers(raw, expected):
     assert normalise(raw) == expected
@@ -143,6 +145,8 @@ def test_units_are_named_and_summarised_by_type():
     assert units == ["Engine 309", "Engine 317", "Heavy Rescue 305", "Rescue 301"]
     assert unit_summary(units) == "2 engines, a heavy rescue, a rescue"
     assert unit_summary(["AMR 123", "Medic 61", "Battalion 2"]) == "2 ambulances, a chief officer"
+    # The P25 speech model writes unit numbers digit by digit: "Engine 5-3" is Engine 53, not Engine 5.
+    assert units_in(normalise("AMR 112, Engine 6-4, you can clear. Medic 5-3 copies.")) == ["AMR 112", "Engine 64", "Medic 53"]
 
 
 def test_cross_streets_nature_and_markers():

@@ -3089,3 +3089,8 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 - Added a database-backed admin control for scheduled and on-demand AI briefings and incident write-ups. The poller checks it before generation; requests already sent to a model server can continue. Radio transcription is separate. Existing installs default to enabled, subject to their model configuration.
 - Production inspection found the briefing model unset and the optional incident write-up worker absent after startup; no production deployment was performed. Checked frontend typecheck and build, Compose configuration, Python compilation, and poller gate unit tests.
+
+## 2026-12-26 — Two-digit dashed unit numbers in radio transcripts
+
+- `normalise()` in `poller/radio_incidents.py` now joins dashed single digits from two digits up (`\b\d(?:-\d){1,6}\b`), so "Engine 5-3" becomes `engine 53` and `units_in()` returns "Engine 53" instead of "Engine 5". The fine-tuned P25 speech model being prepared for the transcription server writes unit numbers this way (49 of 52 dashed numbers in a 1,000-call sample were two digits).
+- Added normalise and unit cases to `poller/tests/test_radio_incidents.py`. Checked: radio incident tests 151 passed; full poller suite 849 passed, 6 failed, and the same 6 `test_meshcore_self_node.py` tests fail on `main` without this change; Python compilation. Frontend untouched; `npx tsc` not run (no Node on the machine used).
