@@ -3094,3 +3094,7 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 - `normalise()` in `poller/radio_incidents.py` now joins dashed single digits from two digits up (`\b\d(?:-\d){1,6}\b`), so "Engine 5-3" becomes `engine 53` and `units_in()` returns "Engine 53" instead of "Engine 5". The fine-tuned P25 speech model being prepared for the transcription server writes unit numbers this way (49 of 52 dashed numbers in a 1,000-call sample were two digits).
 - Added normalise and unit cases to `poller/tests/test_radio_incidents.py`. Checked: radio incident tests 151 passed; full poller suite 849 passed, 6 failed, and the same 6 `test_meshcore_self_node.py` tests fail on `main` without this change; Python compilation. Frontend untouched; `npx tsc` not run (no Node on the machine used).
+
+## 2026-12-27 — Release 0.8.3
+
+- Moved the two-digit dashed unit number fix (PR 236) from Unreleased into 0.8.3 for a patch release, so installations running published images can pull it. No upgrade steps: pull the 0.8.3 images (or `latest`) and restart the poller.
