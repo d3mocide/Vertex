@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-28 — Release 0.8.4
+
+- Moved the P25 word-confidence work (PR 240: doubtful words in the call log, street fixer on doubtful street names, new `p25_recordings.transcription_words` column) from Unreleased into 0.8.4. No upgrade steps: the column is added on startup; pull the 0.8.4 images (or `latest`) and restart.
+
 ## 2026-12-28 — P25 word confidence: doubtful words in the call log and street fixer
 
 - `transcription/main.py`: `_word_confidence()` keeps `[[word, probability], ...]` from a verbose_json reply when every word has a probability (LiteLLM already requests verbose_json; checked with litellm 1.113.2 against the P25 speech server); stored in the new `p25_recordings.transcription_words` JSONB column (created by the transcription service, backend and poller, whichever starts first).

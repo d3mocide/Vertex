@@ -6,6 +6,8 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.8.4] - 2026-12-28
+
 ### Added
 
 - Mark doubtful words in the P25 call log. When the speech server reports how sure it was of each word (the fine-tuned P25 speech server does; OpenAI-style servers that send no word probabilities are unaffected), words under 0.5 get a dotted underline. Transcripts store these as a new `p25_recordings.transcription_words` column, added automatically on startup.
