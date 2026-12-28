@@ -5,6 +5,14 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-28 — P25 word confidence: doubtful words in the call log and street fixer
+
+- `transcription/main.py`: `_word_confidence()` keeps `[[word, probability], ...]` from a verbose_json reply when every word has a probability (LiteLLM already requests verbose_json; checked with litellm 1.113.2 against the P25 speech server); stored in the new `p25_recordings.transcription_words` JSONB column (created by the transcription service, backend and poller, whichever starts first).
+- `poller/street_corrections.py`: `doubtful_spans()` maps words under `DOUBT_BELOW` (0.5) onto the transcript; `correct(..., doubtful)` may replace an existing street name in a doubtful span when the heard street fails the house-number/crossing test and exactly one similar street passes. `radio_incident_poller.py` passes the spans.
+- `backend/routers/radio.py` returns `words`; `P25CallLog.tsx` underlines doubtful words (dotted, tooltip), skipping words that no longer appear (corrected street names).
+- Threshold from a test of the P25 model on 1,000 held-out calls: words under 0.5 were 17 % of the model's wrong words and almost none of its right ones (AUC 0.87).
+- Validation: `poller` tests 856 passed (the 6 `test_geocoder`/`test_meshcore_self_node` failures are the same on `main` locally), new `test_street_corrections.py` `Doubtful`/`DoubtfulSpans` cases, `transcription/tests` 5 passed (new `test_word_confidence.py`), py_compile on all changed Python; TypeScript left to CI (no Node on the dev box).
+
 ## 2026-12-19 — Real-time multi-receiver P25 RF Monitoring & Flight Log selection isolation
 
 - Fixed `poller/pollers/p25.py` to scan all OP25 `channel_update` receivers (`channels[0]`, `channels[1]`, …) rather than only `channels[0]`, prioritize `channel_update` over control-channel `trunk_update`, reuse a persistent HTTP client, and poll at 1 s interval; added regression tests in `poller/tests/test_p25_control.py`.

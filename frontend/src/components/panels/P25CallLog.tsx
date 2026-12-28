@@ -11,6 +11,36 @@ interface CallRow {
   started_at: string
   duration_s: number | null
   transcription: string | null
+  /** [word, probability] pairs from the speech server, when it sends them. */
+  words?: [string, number][] | null
+}
+
+/** Words under this probability are marked as doubtful (same rule as poller/street_corrections.py). */
+const DOUBT_BELOW = 0.5
+
+/**
+ * The text split into plain and doubtful pieces. Words are found in order; one that is not near the expected
+ * place (a corrected street name, say) is skipped and stays plain.
+ */
+function doubtfulPieces(text: string, words: [string, number][] | null | undefined): { s: string; doubt: boolean }[] {
+  const out: { s: string; doubt: boolean }[] = []
+  let pos = 0
+  let last = 0
+  for (const item of words ?? []) {
+    if (!Array.isArray(item) || typeof item[0] !== 'string' || typeof item[1] !== 'number') continue
+    const word = item[0].trim().replace(/^[.,!?;:"'()]+|[.,!?;:"'()]+$/g, '')
+    if (!word) continue
+    const k = text.indexOf(word, pos)
+    if (k < 0 || k - pos > 40) continue
+    if (item[1] < DOUBT_BELOW) {
+      if (k > last) out.push({ s: text.slice(last, k), doubt: false })
+      out.push({ s: word, doubt: true })
+      last = k + word.length
+    }
+    pos = k + word.length
+  }
+  if (last < text.length) out.push({ s: text.slice(last), doubt: false })
+  return out
 }
 
 const HOURS = 24
@@ -265,7 +295,25 @@ export function P25CallLog() {
                 </span>
               </div>
               <p className={`mt-1 pl-10.5 lg:pl-8.5 text-[13px] leading-snug ${text ? 'text-on-surface-variant' : 'text-on-surface-variant/50 italic'}`}>
-                {text ? `“${text}”` : c.transcription == null ? 'Transcribing…' : 'No speech detected'}
+                {text ? (
+                  <>
+                    “
+                    {doubtfulPieces(text, c.words).map((p, k) =>
+                      p.doubt ? (
+                        <span
+                          key={k}
+                          className="underline decoration-dotted decoration-amber-gold/70 underline-offset-2"
+                          title="The speech model was unsure of this word"
+                        >
+                          {p.s}
+                        </span>
+                      ) : (
+                        p.s
+                      ),
+                    )}
+                    ”
+                  </>
+                ) : c.transcription == null ? 'Transcribing…' : 'No speech detected'}
               </p>
             </li>
           )

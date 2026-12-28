@@ -329,6 +329,7 @@ async def list_recordings(
             "file_size_bytes": r.file_size_bytes,
             "transcription":   r.transcription_corrected or r.transcription,
             "transcription_heard": r.transcription if r.transcription_corrected else None,
+            "words":         r.transcription_words,
         }
         for r in recordings
     ]
@@ -373,6 +374,7 @@ async def search_transcripts(
             "duration_s":    r.duration_s,
             "transcription": r.transcription_corrected or r.transcription,
             "transcription_heard": r.transcription if r.transcription_corrected else None,
+            "words":         r.transcription_words,
         }
         for r in recordings
     ]

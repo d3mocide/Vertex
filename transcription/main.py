@@ -175,6 +175,12 @@ class TranscriptionService:
         self._pool = await asyncpg.create_pool(
             _pg_url(settings.database_url), min_size=1, max_size=3
         )
+        try:
+            # The backend migrates this too; whichever service starts first creates it.
+            await self._pool.execute(
+                "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription_words JSONB")
+        except Exception as exc:
+            logger.warning("[transcription] could not add transcription_words: %s", exc)
         self._redis = await aioredis.from_url(
             settings.redis_url, decode_responses=True
         )
@@ -243,13 +249,13 @@ class TranscriptionService:
             logger.info("[transcription] transcribing %s", path.name)
             t0 = time.monotonic()
 
-            text = await self._transcribe(path)
+            text, words = await self._transcribe(path)
             elapsed = time.monotonic() - t0
             logger.info(
                 "[transcription] %s → %d chars in %.1fs", path.name, len(text), elapsed
             )
 
-            await self._persist(path, text)
+            await self._persist(path, text, words)
             self._attempts.pop(str(path), None)
             self._next_attempt.pop(str(path), None)
 
@@ -285,7 +291,8 @@ class TranscriptionService:
                     time.monotonic() + _RETRY_BACKOFF_BASE * (2 ** (attempts - 1))
                 )
 
-    async def _transcribe(self, path: Path) -> str:
+    async def _transcribe(self, path: Path) -> tuple[str, list | None]:
+        """The call's text, and [word, probability] pairs when the speech server sends them (else None)."""
         lang = settings.whisper_language if settings.whisper_language != "auto" else None
 
         active = await asyncio.to_thread(_active_seconds, path)
@@ -299,7 +306,7 @@ class TranscriptionService:
                     # send it — the shared Whisper server answered near-empty
                     # audio with another client's transcript (a NOAA forecast).
                     if len(audio_bytes) - 44 < 0.3 * 16000 * 2:
-                        return ""
+                        return "", None
                     name = path.stem + ".wav"
             if audio_bytes is None:
                 audio_bytes = await asyncio.to_thread(path.read_bytes)
@@ -316,11 +323,11 @@ class TranscriptionService:
             # a row is that failure, not speech — drop it rather than store it.
             if len(text) > 15 and text == self._last_remote_text:
                 logger.warning("[transcription] %s: repeat of the previous transcript — treating as no speech", path.name)
-                return ""
+                return "", None
             self._last_remote_text = text
             if active is not None and active < _PHANTOM_MAX_ACTIVE_S and _is_phantom(text):
-                return ""
-            return text
+                return "", None
+            return text, _word_confidence(response) if text else None
 
         segments, _info = await asyncio.to_thread(
             self._model.transcribe,  # type: ignore[union-attr]
@@ -328,9 +335,9 @@ class TranscriptionService:
             language=lang,
             beam_size=5,
         )
-        return " ".join(seg.text for seg in segments).strip()
+        return " ".join(seg.text for seg in segments).strip(), None
 
-    async def _persist(self, path: Path, text: str) -> None:
+    async def _persist(self, path: Path, text: str, words: list | None = None) -> None:
         rec = await self._pool.fetchrow(
             "SELECT id, tgid, tag FROM p25_recordings WHERE file_path = $1",
             str(path),
@@ -341,9 +348,10 @@ class TranscriptionService:
 
         if rec:
             await self._pool.execute(
-                "UPDATE p25_recordings SET transcription = $1 WHERE id = $2",
+                "UPDATE p25_recordings SET transcription = $1, transcription_words = $3::jsonb WHERE id = $2",
                 text,
                 rec["id"],
+                json.dumps(words) if words else None,
             )
             tgid = rec["tgid"]
             tag = rec["tag"] or ""
@@ -356,8 +364,8 @@ class TranscriptionService:
                 await self._pool.execute(
                     """
                     INSERT INTO p25_recordings
-                        (call_id, tgid, tag, file_path, started_at, transcription)
-                    VALUES ($1, $2, $3, $4, NOW(), $5)
+                        (call_id, tgid, tag, file_path, started_at, transcription, transcription_words)
+                    VALUES ($1, $2, $3, $4, NOW(), $5, $6::jsonb)
                     ON CONFLICT DO NOTHING
                     """,
                     path.stem,
@@ -365,6 +373,7 @@ class TranscriptionService:
                     tag,
                     str(path),
                     text,
+                    json.dumps(words) if words else None,
                 )
 
         await self._publish(tgid, tag, text, path.name)
@@ -389,6 +398,22 @@ class TranscriptionService:
             },
         }
         await self._redis.publish("civic:updates", json.dumps(event))  # type: ignore[union-attr]
+
+
+def _word_confidence(response) -> list | None:
+    """[[word, probability], ...] from a verbose_json reply whose words carry a probability (the P25 speech
+    server sends the lowest token probability of each word); None when any word lacks one, e.g. OpenAI."""
+    words = getattr(response, "words", None) or (response.get("words") if isinstance(response, dict) else None)
+    if not words:
+        return None
+    out = []
+    for w in words:
+        word = w.get("word") if isinstance(w, dict) else getattr(w, "word", None)
+        prob = w.get("probability") if isinstance(w, dict) else getattr(w, "probability", None)
+        if not isinstance(word, str) or isinstance(prob, bool) or not isinstance(prob, (int, float)):
+            return None
+        out.append([word.strip(), round(float(prob), 3)])
+    return out
 
 
 def _parse_filename(name: str) -> tuple[int | None, str]:
