@@ -54,6 +54,7 @@ async def init_db():
         "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription TEXT",
         "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription_corrected TEXT",
         "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS streets_checked_at TIMESTAMPTZ",
+        "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription_words JSONB",
         # The transcription service looks each new recording up by its file; without this every lookup read the table.
         "CREATE INDEX IF NOT EXISTS ix_p25_recordings_file_path ON p25_recordings (file_path)",
         "ALTER TABLE mesh_messages ADD COLUMN IF NOT EXISTS channel_name VARCHAR(128)",

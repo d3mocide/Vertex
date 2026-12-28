@@ -6,6 +6,14 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+### Added
+
+- Mark doubtful words in the P25 call log. When the speech server reports how sure it was of each word (the fine-tuned P25 speech server does; OpenAI-style servers that send no word probabilities are unaffected), words under 0.5 get a dotted underline. Transcripts store these as a new `p25_recordings.transcription_words` column, added automatically on startup.
+
+### Changed
+
+- The street-name fixer may now also replace a street name that exists locally when the speech model was unsure of it, but only when that street does not fit the call (no such house number, or it does not cross the dispatched street) and exactly one similar street does. Names the model was sure of are still never touched.
+
 ## [0.8.3] - 2026-12-27
 
 ### Fixed

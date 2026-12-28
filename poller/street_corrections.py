@@ -2,7 +2,8 @@
 Write real street names back into dispatch transcripts that misheard them.
 
 A street mention is corrected only when all of this holds:
-  1. no street of that name and type exists in the local gazetteer, in any direction;
+  1. no street of that name and type exists in the local gazetteer, in any direction, or the speech model was
+     unsure of the name (a word under DOUBT_BELOW) and the heard street itself does not fit test 3;
   2. a similarly spelled street of that type does;
   3. that street is real *here*: it has the call's house number (when the misheard street is the
      address itself) or it crosses the street the call was dispatched to (cross streets);
@@ -18,6 +19,9 @@ from radio_incidents import _LEAD_WORDS, parse_call
 from street_names import _ABBREVS, _SUFFIXES, format_street, parse_street
 
 _MAX_NAME_WORDS = 3
+# Word probability below which the speech model's word counts as doubtful. On the P25 model's fresh test calls,
+# words under 0.5 were 17 % of the wrong words and almost none of the right ones.
+DOUBT_BELOW = 0.5
 _MAX_CANDIDATES = 12
 _TOKEN = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d+\w*|[^\sA-Za-z\d]+")
 _BOUNDARY = frozenset(_LEAD_WORDS) | {"off", "and", "at", "cross", "street", "streets"}
@@ -92,6 +96,30 @@ async def _candidates(pool, direction: str, core: str, suffix: str) -> list[str]
     return list(out.values())
 
 
+def doubtful_spans(text: str, words, below: float = DOUBT_BELOW) -> list[tuple[int, int]]:
+    """(start, end) in `text` of each word the speech model was unsure of.
+
+    `words` is the transcription service's [[word, probability], ...]. Words are found in order; one that is not
+    near the expected place (the text was rewritten there) is skipped.
+    """
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    for item in words or []:
+        try:
+            word, prob = str(item[0]).strip(".,!?;:\"'()"), float(item[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if not word:
+            continue
+        k = text.find(word, pos)
+        if k < 0 or k - pos > 40:
+            continue
+        if prob < below:
+            spans.append((k, k + len(word)))
+        pos = k + len(word)
+    return spans
+
+
 def _without_direction(street: str) -> str:
     parsed = parse_street(street)
     return format_street("", parsed[1], parsed[2]) if parsed else street
@@ -105,8 +133,11 @@ async def _crosses(geocoder, a: str, b: str) -> bool:
     return bare != (a, b) and bool(await geocoder._intersection(*bare))
 
 
-async def correct(text: str, pool, geocoder) -> str | None:
-    """The transcript with misheard street names replaced, or None when nothing should change."""
+async def correct(text: str, pool, geocoder, doubtful=()) -> str | None:
+    """The transcript with misheard street names replaced, or None when nothing should change.
+
+    `doubtful`: (start, end) spans of words the speech model was unsure of (doubtful_spans); a street name there
+    may be replaced even though a street of that name exists, when that street does not fit the call."""
     call = parse_call(datetime.now(timezone.utc), None, "", text)
     m = re.match(r"^(\d+) (.+)$", call.location or "")
     if not m:
@@ -115,16 +146,28 @@ async def correct(text: str, pool, geocoder) -> str | None:
     address = parse_street(address_street)
     edits = []
     for start, end, direction, core, suffix in street_mentions(text):
-        if len(core.replace(" ", "")) < 4 or await _exists(pool, core, suffix):
+        if len(core.replace(" ", "")) < 4:
             continue
         is_address = bool(address) and suffix == address[2] and (address[1].endswith(core) or core.endswith(address[1]))
+
+        async def fits(street: str) -> bool:
+            if is_address:
+                return bool(await geocoder._address(f"{number} {street}"))
+            return await _crosses(geocoder, address_street, street)
+
+        heard_tails = set()
+        if await _exists(pool, core, suffix):
+            if not any(s < end and start < e for s, e in doubtful):
+                continue
+            if await fits(format_street(direction, core, suffix)):
+                continue
+            words = core.split()
+            heard_tails = {"".join(words[k:]) for k in range(len(words))}
         passed = []
         for cand in await _candidates(pool, direction, core, suffix):
-            if is_address:
-                ok = bool(await geocoder._address(f"{number} {cand}"))
-            else:
-                ok = await _crosses(geocoder, address_street, cand)
-            if ok:
+            if parse_street(cand)[1].replace(" ", "") in heard_tails:
+                continue  # the street that was heard, which does not fit
+            if await fits(cand):
                 passed.append(parse_street(cand)[1])
         if len(set(passed)) == 1:
             edits.append((start, end, passed[0].title()))

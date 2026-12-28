@@ -294,6 +294,8 @@ class P25Recording(Base):
     # The transcript with misheard street names replaced (poller/street_corrections.py); null when nothing changed.
     transcription_corrected: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     streets_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # [[word, probability], ...] from the speech server, when it sends them.
+    transcription_words: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
 
 class EmsSyndromeHourly(Base):

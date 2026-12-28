@@ -52,7 +52,7 @@ async def correct_street_names(pool, geocoder, window_hours: int) -> int:
     if not geocoder.enabled or not await pool.fetchval("SELECT EXISTS (SELECT 1 FROM street_names)"):
         return 0
     rows = await pool.fetch(
-        "SELECT id, transcription FROM p25_recordings "
+        "SELECT id, transcription, transcription_words FROM p25_recordings "
         "WHERE streets_checked_at IS NULL AND transcription IS NOT NULL AND started_at >= $1 "
         "ORDER BY started_at DESC LIMIT $2",
         datetime.now(timezone.utc) - timedelta(hours=window_hours), _STREET_CHECKS_PER_CYCLE,
@@ -64,7 +64,11 @@ async def correct_street_names(pool, geocoder, window_hours: int) -> int:
         if loop.time() > deadline:
             break
         try:
-            text = await street_corrections.correct(row["transcription"], pool, geocoder)
+            words = row["transcription_words"]
+            if isinstance(words, str):
+                words = json.loads(words)
+            doubtful = street_corrections.doubtful_spans(row["transcription"], words) if words else ()
+            text = await street_corrections.correct(row["transcription"], pool, geocoder, doubtful)
         except Exception as exc:
             logger.warning("[radio_incidents] street-name check paused: %s", exc)
             break
@@ -181,7 +185,8 @@ class RadioIncidentPoller(BasePoller):
                 # The backend migrates these too; whichever service starts first creates them.
                 await get_pool().execute(
                     "ALTER TABLE p25_recordings ADD COLUMN IF NOT EXISTS transcription_corrected TEXT, "
-                    "ADD COLUMN IF NOT EXISTS streets_checked_at TIMESTAMPTZ")
+                    "ADD COLUMN IF NOT EXISTS streets_checked_at TIMESTAMPTZ, "
+                    "ADD COLUMN IF NOT EXISTS transcription_words JSONB")
                 self._columns_ready = True
         except Exception as exc:
             logger.debug("[radio_incidents] p25_recordings not available: %s", exc)
