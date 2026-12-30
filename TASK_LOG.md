@@ -5,6 +5,18 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Release 0.9.0
+
+- Moved the AI work (PR 242: request priorities and news sorting; PR 243: garbled dispatch calls) and the `minimatch` update from Unreleased into 0.9.0. PR 243 had been merged into PR 242's branch after that branch reached `main`, so this release branch brings it in.
+
+## 2026-12-29 — AI reading of garbled dispatch calls
+
+- [radio_review.py](poller/radio_review.py), [radio_review_poller.py](poller/pollers/radio_review_poller.py): dispatch calls with no recognised reason, and serious ones with no address, are queued through Redis for the model (`RADIO_REVIEW_MODEL`, off by default). Verdicts are applied to the parsed calls before clustering, so incident grouping is unchanged.
+- Limits, set after reading the model's answers: a type it names stays at severity 2 or lower (no advisory, write-up or must-cover item); a call the rules rate serious can only gain an address; every word and digit of an address must be in the transcript; a dispatch to an address is dropped only when it is a move-up.
+- `critical_medical` is not offered to the model: it filed every garbled "breathing problem" there even when told not to.
+- Replayed one day of recorded traffic (5,271 calls, 254 reviewed, about 2 s each) with Gemma 4 26B: "other" incidents 65 -> 15, about 50 lost calls recovered, the severity 3+ set identical. Known mistakes: "miscellaneous non-fire" and "code 3 suppression" read as fires (shown as routine).
+- The dispatch baseline still counts by the rules only, on both sides of the comparison.
+
 ## 2026-12-29 — AI request priorities and AI-checked news sorting
 
 - [llm.py](poller/llm.py): shared model-server helpers (URL, model name, `service_tier`, JSON-schema answers). `AI_SERVICE_TIERS` (off by default) sends `default` for write-ups, requested briefings and checks of flagged news, `flex` for scheduled briefings and other news. The queue itself is LocalAI's; on a live 5.2 server with both slots busy, `default` and `priority` requests started before `flex` requests sent earlier, and running requests were not interrupted.

@@ -6,14 +6,21 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 
 - Optionally let an AI model double-check how news stories are sorted. Set `NEWS_ENRICHMENT_MODEL` to have each story's topic, local relevance and emergency flag reviewed once; the word rules still apply until a verdict arrives and whenever the model is unavailable. The model can withdraw an emergency flag but can never raise one. The admin pause control covers it.
+- Optionally let an AI model read dispatch calls the rules could not make sense of. Set `RADIO_REVIEW_MODEL` to have garbled reasons and addresses filled in, so fewer incidents are listed as "Other" and fewer real calls are lost. The model cannot rate a call serious, cannot change or hide one the rules rate serious, and an address counts only when the transcript contains it. The incident card says what was read by AI.
 - Optionally tell the model server which AI requests are urgent. With `AI_SERVICE_TIERS=true` (LocalAI 5.2 or newer), incident write-ups, requested briefings and checks of news alerts go ahead of scheduled briefings and routine news sorting when the server is busy. Requests already running are not interrupted.
 
 ### Security
 
 - Update `minimatch`, a build-time dependency of the frontend, to 11.0.25 to fix a moderate denial-of-service advisory (GHSA-p9q2-3w37-w9wr). It is not part of the shipped app.
+
+### Upgrade notes
+
+- The new AI features are off until configured in `.env`, and need `SUMMARY_LLM_API_BASE` (already set if AI briefings work). To turn on all three, set `NEWS_ENRICHMENT_MODEL` and `RADIO_REVIEW_MODEL` to your model's name and, on LocalAI 5.2 or newer, `AI_SERVICE_TIERS=true`; then recreate the poller. There are no database changes.
 
 ## [0.8.4] - 2026-12-28
 
