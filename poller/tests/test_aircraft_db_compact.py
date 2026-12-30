@@ -76,7 +76,7 @@ def test_owner_and_flags_columns_are_loaded_and_survive_sorting(tmp_path, monkey
     # Out of order rows exercise the sort/dedupe path, which must carry owner and flags along.
     db = _db(tmp_path, monkeypatch, [
         "a00003;N3;B407;00;BELL 407;2015;LIFE FLIGHT NETWORK LLC;",
-        "a00001;N1;C172;01;CESSNA 172;1999;MERCY FLIGHTS INC;",
+        "a00001;N1;C172;10;CESSNA 172;1999;MERCY FLIGHTS INC;",
         "a00002;N2;B738;00;BOEING 737;2020;Miscode - VARIOUS;",
         "a00004;N4;PA28;00;PIPER;;;",
     ])
@@ -88,6 +88,15 @@ def test_owner_and_flags_columns_are_loaded_and_survive_sorting(tmp_path, monkey
     assert db.lookup_flags("a00001") == 1           # military bit
     assert db.lookup_flags("a00003") == 0
     assert db.lookup("a00003")["registration"] == "N3"      # lookup() itself is unchanged
+
+
+def test_flags_are_one_digit_each_with_military_first(tmp_path, monkeypatch):
+    db = _db(tmp_path, monkeypatch, [
+        "a00001;;P8;10;;;;", "a00002;N2;GLF6;0001;GULFSTREAM;;;", "a00003;N3;GLF6;0010;GULFSTREAM;;;",
+        "a00004;4;H60;1001;SIKORSKY;;;", "a00005;5;A124;01;ANTONOV;;;", "a00006;N6;C172;;CESSNA;;;"])
+    military = [n for n in range(1, 7) if db.lookup_flags(f"a0000{n}") & 1]
+    assert military == [1, 4]                       # a private jet on the LADD list is not military
+    assert db.lookup_flags("a00002") == 8 and db.lookup_flags("a00003") == 4 and db.lookup_flags("a00005") == 2
 
 
 def test_old_five_column_files_still_load_without_owners(tmp_path, monkeypatch):
