@@ -6,6 +6,8 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.9.1] - 2026-12-29
+
 ### Added
 
 - Ship positions from Open Waters AIS, a free shared network that needs no account (non-commercial use). Set `OPENWATERS_AIS_ENABLED=true`. It works alongside a local AIS receiver, and a ship heard by both keeps its newest position. An optional personal token (`OPENWATERS_AIS_TOKEN`) raises the limits.

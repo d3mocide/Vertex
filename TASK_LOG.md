@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Release 0.9.1
+
+- Moved Open Waters AIS and the AIS silence warning (PR 245) from Unreleased into 0.9.1. No database changes; to use it, set `OPENWATERS_AIS_ENABLED=true` and recreate the poller.
+
 ## 2026-12-29 — Open Waters AIS, and AIS health that notices silence
 
 - [ais.py](poller/pollers/ais.py), [vessel.py](poller/normalizers/vessel.py): anonymous (or token) subscription to the Open Waters v1 stream, off by default (`OPENWATERS_AIS_ENABLED`), run alongside local AIS-catcher sources; AISstream only when neither is configured. Its v0 AISstream-compatible endpoint was not usable: it refuses connections without a token.
