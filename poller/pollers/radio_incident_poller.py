@@ -22,8 +22,9 @@ from advisories import distance_km
 from child_process import run_in_child
 from incident_baseline import compute_baseline
 import incident_writeups
+import radio_review
 import street_corrections
-from radio_incidents import extract, merge_nearby_located
+from radio_incidents import cluster, merge_nearby_located, parse_rows, rank
 from .base import BasePoller
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,13 @@ async def load_incidents(pool, since: datetime, geocoder=None, live_lookups: int
         since,
     )
     hospital_tags = tuple(t.strip() for t in settings.radio_hospital_tags.split(",") if t.strip())
-    incidents = extract([tuple(r) for r in rows], hospital_tags)
+    calls = parse_rows([tuple(r) for r in rows], hospital_tags)
+    if settings.radio_review_model:
+        try:
+            calls = await radio_review.review(await get_bus(), calls)
+        except Exception as exc:
+            logger.warning("[radio_incidents] AI verdicts unavailable, using the rules only: %s", exc)
+    incidents = rank(cluster(calls))
     if geocoder is not None and geocoder.enabled:
         for inc in incidents:
             entry = await geocoder.lookup(inc.location, cache_only=geocoder.lookups >= live_lookups)

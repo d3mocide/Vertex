@@ -86,6 +86,7 @@ Vertex merges multiple civic awareness feeds:
 - system event history
 - AI-generated situation summaries when `SUMMARY_LLM_MODEL` is configured
 - AI-checked news sorting when `NEWS_ENRICHMENT_MODEL` is configured
+- AI reading of garbled dispatch calls when `RADIO_REVIEW_MODEL` is configured
 
 ## Radio and Audio
 

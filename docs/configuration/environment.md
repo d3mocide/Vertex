@@ -180,6 +180,7 @@ Optional extras on the same model server:
 | --- | --- |
 | `NEWS_ENRICHMENT_MODEL` | Model that double-checks each news story's topic, local relevance and emergency flag; blank uses word rules only |
 | `NEWS_ENRICHMENT_REASONING_EFFORT` | Default `none` turns thinking off; leave blank for servers that reject the field |
+| `RADIO_REVIEW_MODEL` | Model that reads dispatch calls the rules could not make sense of; blank uses the rules only |
 | `AI_SERVICE_TIERS` | `true` tells the server which requests are urgent (LocalAI 5.2 or newer) |
 
 Reasoning ("thinking") models emit an internal reasoning trace before their

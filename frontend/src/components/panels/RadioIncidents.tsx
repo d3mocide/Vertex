@@ -333,6 +333,9 @@ function IncidentCard({ incident: i, now, selected, onSelect, expanded = false, 
           {i.approx && (
             <span className="text-on-surface-variant italic" title="The address is not in the map data; the pin is where its cross streets meet">approx. pin</span>
           )}
+          {(i.ai?.length ?? 0) > 0 && (
+            <span className="text-on-surface-variant italic" title="The transcript was garbled; an AI model filled this in. Check it against the transmissions.">{i.ai!.join(' and ')} read by AI</span>
+          )}
           {i.lat == null && i.location && (
             <span className="text-on-surface-variant italic" title="Address could not be located">not mapped</span>
           )}
