@@ -6,6 +6,8 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.10.0] - 2026-12-30
+
 ### Added
 
 - Ask Vertex: type a question such as "Any fires near home today?" and an AI model answers it from Vertex's own data: dispatch incidents, radio transcripts, aircraft and ships (now and over the last week), weather, roads, outages, wildfires and news. It shows what it checked and how far it looked. It can only read, never change anything, and questions go ahead of background AI work when `AI_SERVICE_TIERS` is on. Off until `ASK_MODEL` is set.

@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-30 — Release 0.10.0
+
+- Moved Ask Vertex (PR 248) and the military flag fix (PR 247) from Unreleased into 0.10.0. No database changes; to use Ask Vertex, set `ASK_MODEL` and recreate the backend.
+
 ## 2026-12-29 — Ask Vertex
 
 - [ask.py](backend/ask.py), [ask_tools.py](backend/ask_tools.py), [routers/ask.py](backend/routers/ask.py): a question is answered by a model that calls ten read-only lookups (at most 5 rounds of 4, 40,000 characters together), streamed as server-sent events. `ASK_MODEL`, off by default; follows the admin AI pause; needs sign-in.
