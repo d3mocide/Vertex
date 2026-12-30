@@ -164,6 +164,7 @@ Base path: `/api/v1/`
 | `/radio` | P25 stream metadata |
 | `/utilities` | Geofence CRUD |
 | `/nas-status` | FAA ground stops, delay programs and closures at the airports in the monitoring area, plus US-wide counts (from the FAA NAS Status feed) |
+| `/ask`, `/ask/status` | Ask Vertex: `POST` a question, answered by a model that runs read-only lookups (`backend/ask_tools.py`) and streamed as server-sent events; the one POST a viewer may make |
 | `/dashboard/history` | Hourly counts for the last 24 h (aircraft, vessels, mesh nodes, radio calls, dispatch incidents), dispatch mix and busiest talkgroups, for the Dashboard and Wall Display (viewer-readable) |
 | `/capabilities` | Which regional data contracts have a provider here (drives what the UI shows) |
 | `/setup/status`, `/setup/packs` | Setup wizard: whether setup is needed and whether the poller needs a restart; installed region packs (covering the given location first) with key status |

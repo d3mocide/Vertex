@@ -142,6 +142,10 @@ export interface CivicStore {
   setSettingsOpen:     (v: boolean) => void
   helpOpen:            boolean
   setHelpOpen:         (v: boolean) => void
+  askAvailable:        boolean   // Ask Vertex is set up on this server
+  setAskAvailable:     (v: boolean) => void
+  askOpen:             boolean
+  setAskOpen:          (v: boolean) => void
   debugInsets:         boolean
   setDebugInsets:      (v: boolean) => void
   toggleDebugInsets:   () => void
@@ -470,6 +474,8 @@ export const useCivicStore = create<CivicStore>()(
   mobileNavOpen:    false,
   settingsOpen:     false,
   helpOpen:         false,
+  askAvailable:     false,
+  askOpen:          false,
   debugInsets:      false,
   subFilters:       {},
   entityFilter:     { aircraft: true, adsbLocal: true, adsbSupplement: true, vessel: true, mesh_node: false, aprs: false, fire_incident: true, satellite: true, rf_sensor: false, train: false, bus: false },
@@ -741,6 +747,8 @@ export const useCivicStore = create<CivicStore>()(
   setMobileNavOpen:  (mobileNavOpen)  => set({ mobileNavOpen }),
   setSettingsOpen:   (settingsOpen)   => set({ settingsOpen }),
   setHelpOpen:       (helpOpen)       => set({ helpOpen }),
+  setAskAvailable:   (askAvailable)   => set({ askAvailable }),
+  setAskOpen:        (askOpen)        => set({ askOpen }),
   setDebugInsets:    (debugInsets)    => set({ debugInsets }),
   toggleDebugInsets: ()               => set((s) => ({ debugInsets: !s.debugInsets })),
   setEntityFilter:   (f)              => set((s) => ({ entityFilter: { ...s.entityFilter, ...f } })),

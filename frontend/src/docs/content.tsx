@@ -310,6 +310,15 @@ const infoPanels = (
       </DocText>
     </DocSection>
 
+    <DocSection title="Ask Vertex">
+      <DocText>
+        Type a question such as “Any crashes near home today?” and an AI model looks up the answer in Vertex’s own data. Open it from the speech bubble in the top bar, or from More on a phone. It only appears when your administrator has set it up.
+      </DocText>
+      <DocText>
+        Under each question you can see what was checked and how far around a place it looked. It can only read data, never change anything. Answers can be wrong, so in an emergency follow official instructions.
+      </DocText>
+    </DocSection>
+
     <DocSection title="Infrastructure" delay={50}>
       <DocGrid>
         <DocCard icon="traffic" title="On the Road Now" description="Closures and delays sorted by impact. Ramps are grouped under the closure they belong to, and each item can show a nearby camera." />

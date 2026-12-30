@@ -53,7 +53,7 @@ function NotificationsDropdown({ events, onClose }: { events: SystemEvent[]; onC
 /** `flush`: no background of its own — the phone top bar (App.tsx) paints
     one surface behind the header and the space under the status bar. */
 export function Header({ flush = false }: { flush?: boolean } = {}) {
-  const { activeTab, setActiveTab, setWallMode, mode, setSettingsOpen, setHelpOpen, systemEvents } = useCivicPick('activeTab', 'setActiveTab', 'setWallMode', 'mode', 'setSettingsOpen', 'setHelpOpen', 'systemEvents')
+  const { activeTab, setActiveTab, setWallMode, mode, setSettingsOpen, setHelpOpen, systemEvents, askAvailable, askOpen, setAskOpen } = useCivicPick('activeTab', 'setActiveTab', 'setWallMode', 'mode', 'setSettingsOpen', 'setHelpOpen', 'systemEvents', 'askAvailable', 'askOpen', 'setAskOpen')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const notifRef = useRef<HTMLDivElement>(null)
 
@@ -155,6 +155,17 @@ export function Header({ flush = false }: { flush?: boolean } = {}) {
 
         {/* Icon buttons */}
         <div className="flex items-center gap-1 sm:gap-1.5 text-on-surface-variant">
+          {askAvailable && (
+            <button
+              onClick={() => setAskOpen(!askOpen)}
+              className={`hidden lg:block hover:text-amber-gold transition-colors p-2 lg:p-1 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-amber-gold ${askOpen ? 'text-amber-gold' : ''}`}
+              aria-label="Ask Vertex"
+              aria-expanded={askOpen}
+              title="Ask Vertex a question"
+            >
+              <span className="ms text-[18px]">chat</span>
+            </button>
+          )}
           <div className="relative" ref={notifRef}>
             <button
               onClick={() => setNotificationsOpen((o) => !o)}

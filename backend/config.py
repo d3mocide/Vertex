@@ -38,6 +38,19 @@ class Settings(BaseSettings):
     # searched ZIP to census.gov). Set false to keep lookups fully local.
     boundary_zip_lookup_enabled: bool = True
 
+    # Ask Vertex: a question box answered by a model that looks things up in Vertex's own data (read-only). Needs a
+    # model that supports tool calls. Leave the model blank to disable. Uses the server and key of
+    # SUMMARY_LLM_API_BASE, so with a cloud server the data looked up for an answer is sent there.
+    ask_model: str = ""
+    # "none" turns thinking off, for faster answers. Blank = do not send the field.
+    ask_reasoning_effort: str = "none"
+    # Longest wait for one reply from the model; an answer takes two or three.
+    ask_timeout_s: int = 120
+    # Same variables as the poller.
+    summary_llm_api_base: str = ""
+    summary_llm_api_key: str = ""
+    ai_service_tiers: bool = False
+
     # Elevation tiles for the 3D terrain view (Terrarium-encoded PNG, {z}/{x}/{y} template). Fetched by the backend and
     # cached in memory; point this at a self-hosted tile server to keep the map fully local.
     terrain_tile_url: str = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"

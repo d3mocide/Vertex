@@ -87,6 +87,7 @@ Vertex merges multiple civic awareness feeds:
 - AI-generated situation summaries when `SUMMARY_LLM_MODEL` is configured
 - AI-checked news sorting when `NEWS_ENRICHMENT_MODEL` is configured
 - AI reading of garbled dispatch calls when `RADIO_REVIEW_MODEL` is configured
+- Ask Vertex, a question box answered from Vertex's own data, when `ASK_MODEL` is configured
 
 ## Radio and Audio
 

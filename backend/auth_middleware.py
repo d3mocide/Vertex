@@ -28,6 +28,9 @@ _AUTH_PUBLIC_PATHS = frozenset({
     "/api/v1/auth/status",
 })
 _AUTH_WRITE_EXEMPT = frozenset({"/api/v1/auth/token", "/api/v1/auth/setup"})
+# POST only because the question travels in the body: nothing is changed, so viewers may use it too. The CSRF check
+# below still applies.
+_VIEWER_POST_PATHS = frozenset({"/api/v1/ask"})
 _ADMIN_ONLY_PATHS = frozenset({"/api/v1/summary/debug", "/api/v1/setup/packs"})
 _ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/api/v1/sources", "/api/v1/alertrules")
 _SESSION_COOKIE = "vertex_session"
@@ -105,7 +108,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return JSONResponse({"detail": "Admin role required"}, status_code=403)
 
         if request.method in _MUTATING_METHODS and path not in _AUTH_WRITE_EXEMPT:
-            if user.role != "admin":
+            if user.role != "admin" and not (request.method == "POST" and path in _VIEWER_POST_PATHS):
                 return JSONResponse({"detail": "Admin role required"}, status_code=403)
             # Bearer tokens/API keys are not ambient browser credentials. For
             # the HttpOnly cookie, require a non-simple header so cross-site
