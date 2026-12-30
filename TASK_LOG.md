@@ -5,6 +5,14 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — AI request priorities and AI-checked news sorting
+
+- [llm.py](poller/llm.py): shared model-server helpers (URL, model name, `service_tier`, JSON-schema answers). `AI_SERVICE_TIERS` (off by default) sends `default` for write-ups, requested briefings and checks of flagged news, `flex` for scheduled briefings and other news. The queue itself is LocalAI's; on a live 5.2 server with both slots busy, `default` and `priority` requests started before `flex` requests sent earlier, and running requests were not interrupted.
+- [news_enrichment.py](poller/news_enrichment.py), [news_enrichment_poller.py](poller/pollers/news_enrichment_poller.py): one short question per story, thinking off, verdicts kept 14 days in Redis; `news_rank.apply_verdicts` re-sorts. A model cannot raise an emergency, and "home area" needs a home place in the text.
+- Checked with Gemma 4 26B on 86 live stories: median 2.1 s each, every answer usable. On 16 made-up headlines it kept all 5 real emergencies the rules flagged and withdrew all 8 false ones.
+- `minimatch` 11.0.13 -> 11.0.25 in the frontend lockfile (build-time only): a new advisory failed the audit check. Chosen over 11.0.31, which was hours old.
+- **Open**: the word rules miss some real emergencies ("shelter in place", "boil water", "power outage") when no Safety or Weather topic word is present.
+
 ## 2026-12-28 — Release 0.8.4
 
 - Moved the P25 word-confidence work (PR 240: doubtful words in the call log, street fixer on doubtful street names, new `p25_recordings.transcription_words` column) from Unreleased into 0.8.4. No upgrade steps: the column is added on startup; pull the 0.8.4 images (or `latest`) and restart.

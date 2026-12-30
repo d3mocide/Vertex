@@ -17,6 +17,7 @@ from pollers.meshcore import MeshCorePoller
 from pollers.summary import AISummaryPoller
 from pollers.radio_incident_poller import RadioIncidentPoller
 from pollers.incident_writeup_poller import IncidentWriteupPoller
+from pollers.news_enrichment_poller import NewsEnrichmentPoller
 from pollers.ems_activity import EmsActivityPoller
 from pollers.seismic import SeismicPoller
 from pollers.fire import FirePoller
@@ -256,6 +257,8 @@ async def main():
         pollers.append(MqttSubscriberPoller())
     if settings.incident_writeup_model:
         pollers.append(IncidentWriteupPoller())
+    if settings.news_enrichment_model:
+        pollers.append(NewsEnrichmentPoller())
 
     # Staggered: 30-odd pollers all starting in the same instant saturate the event loop (and the container's 1 CPU)
     # for ~20 s, long enough for Redis reads to hit their 5 s timeout and caches to fail to restore.

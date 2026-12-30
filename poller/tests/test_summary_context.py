@@ -17,7 +17,8 @@ if _POLLER_ROOT not in sys.path:
 import pytest
 
 import pollers.summary_context as summary_context
-from pollers.summary import _completions_url, _extract_reasoning, _model_name, _posture
+from llm import completions_url, model_name
+from pollers.summary import _extract_reasoning, _posture
 from pollers.summary_context import (
     _TRIM_MARK,
     fit_budget,
@@ -156,11 +157,11 @@ def test_extract_reasoning_from_field_and_inline_think():
 
 
 def test_openai_compatible_model_and_url():
-    assert _model_name("openai/qwen3.5-9b-defiant-fable-mtp") == "qwen3.5-9b-defiant-fable-mtp"
-    assert _model_name("gpt-4o-mini") == "gpt-4o-mini"
-    assert _completions_url("http://192.0.2.10:8080/") == "http://192.0.2.10:8080/v1/chat/completions"
-    assert _completions_url("http://host:11434/v1") == "http://host:11434/v1/chat/completions"
-    assert _completions_url("") == "https://api.openai.com/v1/chat/completions"
+    assert model_name("openai/qwen3.5-9b-defiant-fable-mtp") == "qwen3.5-9b-defiant-fable-mtp"
+    assert model_name("gpt-4o-mini") == "gpt-4o-mini"
+    assert completions_url("http://192.0.2.10:8080/") == "http://192.0.2.10:8080/v1/chat/completions"
+    assert completions_url("http://host:11434/v1") == "http://host:11434/v1/chat/completions"
+    assert completions_url("") == "https://api.openai.com/v1/chat/completions"
 
 
 def test_posture_parsed_from_bottom_line():

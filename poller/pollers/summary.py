@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+import llm
 from ai_gate import is_paused
 from bus import get_bus, set_feed
 from config import settings
@@ -97,17 +98,6 @@ def with_data_gaps(text: str, gaps: list[str]) -> str:
     if not gaps:
         return text
     return text + "\n\n### Data Gaps\n" + "\n".join(f"- {g.strip().rstrip(':')}" for g in gaps)
-
-
-def _model_name(model: str) -> str:
-    """Accept LiteLLM-style "openai/<model>" strings; send the bare model id."""
-    return model.split("/", 1)[1] if model.startswith("openai/") else model
-
-
-def _completions_url(api_base: str) -> str:
-    """OpenAI-compatible chat completions URL from a base like http://host:8080 or .../v1."""
-    base = (api_base or "https://api.openai.com/v1").rstrip("/")
-    return f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
 
 
 def _extract_reasoning(message: dict, content: str) -> tuple[str, str]:
@@ -273,7 +263,8 @@ class AISummaryPoller(BasePoller):
         # A briefing takes minutes to generate. Without this the poller sent no heartbeat for the whole run and
         # the admin health views reported it as stopped.
         async with self.streaming():
-            await self._generate(r)
+            # Someone pressed refresh, or nobody is waiting.
+            await self._generate(r, llm.NORMAL if demand_flag else llm.BACKGROUND)
 
     async def _previous(self, r) -> dict | None:
         raw = await r.lindex(_HISTORY_KEY, 0)
@@ -287,7 +278,7 @@ class AISummaryPoller(BasePoller):
             return None
         return prev
 
-    async def _generate(self, r):
+    async def _generate(self, r, urgency: str):
         """Assemble the window's context, call the LLM, and publish the briefing."""
         now = datetime.now(timezone.utc)
         window_hours = settings.summary_window_hours
@@ -308,12 +299,13 @@ class AISummaryPoller(BasePoller):
         )
 
         body: dict = {
-            "model": _model_name(settings.summary_llm_model),
+            "model": llm.model_name(settings.summary_llm_model),
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
             "max_tokens": settings.summary_llm_max_tokens,
+            **llm.tier(urgency),
         }
         if settings.summary_llm_temperature.strip():
             try:
@@ -336,7 +328,7 @@ class AISummaryPoller(BasePoller):
             # No retries: a multi-minute generation that failed once should not
             # be re-run immediately; the poll loop retries after summary_min_regen_s.
             async with httpx.AsyncClient(timeout=settings.summary_llm_timeout_s) as client:
-                resp = await client.post(_completions_url(settings.summary_llm_api_base), json=body, headers=headers)
+                resp = await client.post(llm.completions_url(settings.summary_llm_api_base), json=body, headers=headers)
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:300]}")
             data = resp.json()

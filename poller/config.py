@@ -169,6 +169,19 @@ class Settings(BaseSettings):
     # Output token budget, including a reasoning model's thinking.
     incident_writeup_max_tokens: int = 8000
     incident_writeup_timeout_s: int = 300
+    # A model's second opinion on each news story's topic, local relevance and emergency flag (it can withdraw an
+    # emergency flag, never raise one). Leave the model blank to sort by word rules only. The API base defaults to
+    # SUMMARY_LLM_API_BASE (and its key); set both here to use a different server.
+    news_enrichment_model: str = ""
+    news_enrichment_api_base: str = ""
+    news_enrichment_api_key: str = ""
+    # "none" turns thinking off, which makes these short answers many times faster. Blank = do not send the field
+    # (needed for servers or models that reject it).
+    news_enrichment_reasoning_effort: str = "none"
+    news_enrichment_timeout_s: int = 300
+    # Tell the model server how urgent each AI request is (OpenAI's service_tier field), so background work waits
+    # behind time-sensitive work. For LocalAI 5.2 or newer; other servers may reject the field.
+    ai_service_tiers: bool = False
     # Past briefings kept in Redis (newest first) for trend comparison.
     summary_history_len: int = 24
     # Talkgroup tags (comma-separated substrings) that carry EMS-to-hospital patient reports, on top of the built-in

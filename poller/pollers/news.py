@@ -8,8 +8,10 @@ import httpx
 from security import validate_request_url
 from datetime import datetime, timezone
 
+import news_enrichment
 import news_rank
-from bus import set_feed
+from bus import get_bus, set_feed
+from config import settings
 from .base import BasePoller
 
 logger = logging.getLogger(__name__)
@@ -119,7 +121,12 @@ class NewsPoller(BasePoller):
         # Rank: merge duplicate headlines, classify topic / local relevance,
         # flag local emergencies (news_rank.py). Reference links pass through.
         static = [i for i in items if i.get("category") == "Tactical Resources"]
-        ranked = news_rank.stories([i for i in items if i.get("category") != "Tactical Resources"],
-                                   datetime.now(timezone.utc))
+        now = datetime.now(timezone.utc)
+        ranked = news_rank.stories([i for i in items if i.get("category") != "Tactical Resources"], now)
+        if settings.news_enrichment_model:
+            try:
+                ranked = news_rank.apply_verdicts(ranked, await news_enrichment.load(await get_bus(), ranked), now)
+            except Exception as exc:
+                logger.warning("[news] AI verdicts unavailable, using the rules only: %s", exc)
         await set_feed("news:local", ranked + static)
         await set_feed("intel:alerts", [s for s in ranked if s["emergency"]])

@@ -174,6 +174,14 @@ TinyGS credentials and station configuration are managed separately through the 
 
 Leave `SUMMARY_LLM_MODEL` blank to disable summary generation.
 
+Optional extras on the same model server:
+
+| Variable | Description |
+| --- | --- |
+| `NEWS_ENRICHMENT_MODEL` | Model that double-checks each news story's topic, local relevance and emergency flag; blank uses word rules only |
+| `NEWS_ENRICHMENT_REASONING_EFFORT` | Default `none` turns thinking off; leave blank for servers that reject the field |
+| `AI_SERVICE_TIERS` | `true` tells the server which requests are urgent (LocalAI 5.2 or newer) |
+
 Reasoning ("thinking") models emit an internal reasoning trace before their
 final answer and can exhaust `SUMMARY_LLM_MAX_TOKENS` on that trace alone,
 leaving the answer empty. If the briefing panel shows nothing, or logs show

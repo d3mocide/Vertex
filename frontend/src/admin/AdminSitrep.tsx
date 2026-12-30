@@ -100,7 +100,7 @@ function GenerationControl() {
 
   return <AdminSection title="AI generation">
     <div className="border border-white/10 bg-surface-container/60 p-4 space-y-3">
-      <p className="text-sm">{paused === null ? 'Loading control…' : paused ? 'Paused' : 'Enabled'} · Sitrep briefings and incident write-ups</p>
+      <p className="text-sm">{paused === null ? 'Loading control…' : paused ? 'Paused' : 'Enabled'} · Sitrep briefings, incident write-ups and news sorting</p>
       <p className="text-[12px] text-on-surface-variant">Pausing prevents new model requests. Requests already sent may continue on the model server. Enabling only permits generation when models are configured. Radio transcription is separate.</p>
       <button className="btn-ghost" disabled={paused === null || saving} onClick={() => void change()}>{saving ? 'Saving…' : paused ? 'Resume generation' : 'Pause generation'}</button>
       {error && <p role="alert" className="text-red-emergency text-sm">{error}</p>}

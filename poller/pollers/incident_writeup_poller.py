@@ -7,11 +7,11 @@ from datetime import datetime, timezone
 import httpx
 
 import incident_writeups as iw
+import llm
 from ai_gate import is_paused
 from bus import get_bus
 from config import settings
 from .base import BasePoller
-from .summary import _completions_url, _model_name
 from .summary_context import region_tz
 
 logger = logging.getLogger(__name__)
@@ -62,15 +62,16 @@ class IncidentWriteupPoller(BasePoller):
         # The briefing's key is only sent to the briefing's server.
         key = settings.incident_writeup_api_key or ("" if own_base else settings.summary_llm_api_key)
         body = {
-            "model": _model_name(settings.incident_writeup_model),
+            "model": llm.model_name(settings.incident_writeup_model),
             "messages": [{"role": "system", "content": iw.SYSTEM_PROMPT},
                          {"role": "user", "content": iw.user_prompt(item, region_tz())}],
             "max_tokens": settings.incident_writeup_max_tokens,
+            **llm.tier(llm.NORMAL),
         }
         if await is_paused():
             return ""
         async with httpx.AsyncClient(timeout=settings.incident_writeup_timeout_s) as client:
-            resp = await client.post(_completions_url(base), json=body,
+            resp = await client.post(llm.completions_url(base), json=body,
                                      headers={"Authorization": f"Bearer {key}"} if key else {})
         if resp.status_code >= 400:
             raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:300]}")
