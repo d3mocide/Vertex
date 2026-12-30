@@ -187,7 +187,7 @@ const mapLayers = (
           <tbody className="divide-y divide-white/5 text-on-surface-variant">
             {[
               { icon: 'aircraft',  color: COLORS.AIR,       type: 'Aircraft',        src: 'Local receiver, airplanes.live / adsb.fi, OpenSky' },
-              { icon: 'vessel',    color: COLORS.SEA,       type: 'Vessel',          src: 'AIS (local or AISstream)' },
+              { icon: 'vessel',    color: COLORS.SEA,       type: 'Vessel',          src: 'AIS (local receiver, Open Waters)' },
               { icon: 'train',     color: COLORS.TRAIN,     type: 'Train',           src: 'Amtrak, regional GTFS rail' },
               { icon: 'bus',       color: COLORS.TRAIN,     type: 'Bus',             src: 'Regional GTFS-RT transit vehicles' },
               { icon: 'tak_client',color: COLORS.TAK,       type: 'TAK Client',      src: 'ATAK / WinTAK / iTAK' },

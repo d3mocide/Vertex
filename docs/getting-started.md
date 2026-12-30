@@ -37,7 +37,7 @@ Vertex will boot without every optional integration being configured, but a usef
 - One or more enabled feeds in `config/sources.yml`
 - `ODOT_API_KEY` if you want TripCheck traffic data
 - `AIRNOW_API_KEY` if you want AQI data
-- `AISSTREAM_API_KEY` only when you are using AISstream instead of a local AIS feed
+- `OPENWATERS_AIS_ENABLED=true` for ship positions without a receiver of your own (no key needed)
 
 ## Local-First Configuration Model
 

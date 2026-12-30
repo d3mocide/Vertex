@@ -89,7 +89,7 @@ External APIs / SDR hardware / MQTT
 | Signal | Source |
 |--------|--------|
 | Aircraft (ADS-B) | Local BEAST decoder → airplanes.live / adsb.fi community feeds → OpenSky (gap-filler) |
-| Vessels (AIS) | AIS-catcher (local) or AISstream.io |
+| Vessels (AIS) | AIS-catcher (local), [Open Waters AIS](https://openwaters.io/ais/) |
 | P25 radio | OP25 trunked-radio decoder (local SDR), Whisper transcription |
 | Weather, alerts | NWS observations and alerts, AirNow, ODF fire danger, NIFC, FIRMS |
 | Traffic, infrastructure | ODOT TripCheck (incidents, cameras, signs), Oregon ODIN power outages |

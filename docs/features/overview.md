@@ -36,7 +36,7 @@ Vertex currently covers several movement and mobility domains.
 
 ### Marine
 
-- AISstream.io cloud fallback or local AIS WebSocket ingest (AIS-catcher)
+- Local AIS WebSocket ingest (AIS-catcher) and shared ship positions from Open Waters AIS, separately or together (AISstream.io remains as a fallback until it shuts down on 2026-12-31)
 - vessel normalization with navigational status color coding
 - live map rendering with vessel detail panel
 

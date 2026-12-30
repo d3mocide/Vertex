@@ -6,6 +6,18 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+### Added
+
+- Ship positions from Open Waters AIS, a free shared network that needs no account (non-commercial use). Set `OPENWATERS_AIS_ENABLED=true`. It works alongside a local AIS receiver, and a ship heard by both keeps its newest position. An optional personal token (`OPENWATERS_AIS_TOKEN`) raises the limits.
+
+### Changed
+
+- Admin → Health now reports the AIS poller as failing when it is connected but no ship position has arrived for 15 minutes, or when a source cannot be reached. Before, an open connection was enough to show it as healthy.
+
+### Upgrade notes
+
+- AISstream.io shuts down on 31 December 2026. To keep receiving ships without a receiver of your own, set `OPENWATERS_AIS_ENABLED=true` in `.env` and recreate the poller. AISstream is no longer used once this is on, so `AISSTREAM_API_KEY` can be removed. Open Waters is a volunteer network in beta, so coverage depends on receivers in your area.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

@@ -74,7 +74,9 @@ When relocating the system, update the region center, bounding box, and weather 
 | `NWS_ALERT_ZONES` | Comma-separated alert zones | Used as startup fallback if alert zones are not populated elsewhere |
 | `ODOT_API_KEY` | TripCheck API key | Required for traffic feeds |
 | `AIRNOW_API_KEY` | AirNow API key | Required for AQI |
-| `AISSTREAM_API_KEY` | AISstream API key | Only needed when using cloud AIS fallback |
+| `OPENWATERS_AIS_ENABLED` | Ship positions from [Open Waters AIS](https://openwaters.io/ais/) | `true` turns it on. No account needed; free for non-commercial use, up to 100 square degrees. Runs alongside local AIS receivers and replaces AISstream. A volunteer network in beta: coverage depends on receivers near you |
+| `OPENWATERS_AIS_TOKEN` | Optional Open Waters personal token | Raises the limits to 400 square degrees and 50 messages per second |
+| `AISSTREAM_API_KEY` | AISstream API key | The service shuts down on 2026-12-31. Used only without local AIS sources and with Open Waters off |
 
 ## Wildfire and APRS Controls
 
