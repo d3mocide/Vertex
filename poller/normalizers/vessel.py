@@ -35,6 +35,11 @@ def seed_static_cache(rows) -> int:
     return seeded
 
 
+def static_data(mmsi) -> dict:
+    """What static messages have told us about a vessel so far."""
+    return _static_cache.get(str(mmsi), {})
+
+
 def _number(value, low, high):
     if value is None or isinstance(value, bool): return None
     try: value = float(value)
@@ -82,7 +87,7 @@ def _coordinates(lat, lon):
     return (lat, lon) if lat is not None and lon is not None and lat <= 90 and lon <= 180 else None
 
 
-def normalize_aisstream(data: dict) -> Optional[dict]:
+def normalize_aisstream(data: dict, source: str = "aisstream") -> Optional[dict]:
     meta = data.get("MetaData", {})
     mmsi = str(meta.get("MMSI", ""))
     if not mmsi or mmsi in {'None', '0'}:
@@ -126,7 +131,7 @@ def normalize_aisstream(data: dict) -> Optional[dict]:
         return {
             "entity_id": f"vessel:{mmsi}",
             "entity_type": "vessel",
-            "source": "aisstream",
+            "source": source,
             "display_name": ship_name,
             "identity": identity,
             "lat": coordinates[0],
@@ -136,6 +141,34 @@ def normalize_aisstream(data: dict) -> Optional[dict]:
             "tags": ["vessel"],
         }
     return None
+
+
+_OPENWATERS_TYPES = {"PositionReport", "StandardClassBPositionReport", "ShipStaticData", "StaticDataReport"}
+
+
+def normalize_openwaters(event: dict) -> Optional[dict]:
+    """One `event` frame of the Open Waters v1 stream. The decoded message has AISstream's field names, but the
+    envelope differs and carries no ship name: names only come from the static messages."""
+    msg_type = event.get("msg_type")
+    msg = event.get("message")
+    mmsi = event.get("mmsi")
+    if msg_type not in _OPENWATERS_TYPES or not isinstance(msg, dict) or not mmsi or msg.get("Valid") is False:
+        return None
+    if msg_type == "ShipStaticData":
+        name = safe_stripped(msg.get("Name"))
+        if name:
+            _static_cache.setdefault(str(mmsi), {})["ship_name"] = name
+        if not msg.get("Type"):  # 0 = not stated; it must not replace a type already known
+            msg = {k: v for k, v in msg.items() if k != "Type"}
+    entity = normalize_aisstream({
+        "MessageType": msg_type, "Message": {msg_type: msg},
+        # An event without a time is not assumed to be current.
+        "MetaData": {"MMSI": mmsi, "latitude": event.get("lat"), "longitude": event.get("lon"),
+                     "time_utc": event.get("time") or ""},
+    }, source="openwaters")
+    if entity and event.get("attribution"):
+        entity["identity"]["data_credit"] = safe_stripped(event["attribution"])
+    return entity
 
 
 def normalize_ais_catcher(data: dict) -> Optional[dict]:

@@ -28,6 +28,7 @@ export function VesselOverview({ entity, getIdentity }: OverviewProps) {
   const identityRows: [string, string | undefined][] = [
     ['Type',        entity.entity_type],
     ['Source',      entity.source],
+    ['Data credit', entity.source === 'openwaters' ? getIdentity('data_credit') : undefined],
     ['Bow heading', getIdentity('true_heading') != null ? `${getIdentity('true_heading')}°` : undefined],
     ['Position quality', entity.position_stale ? 'Stale report' : 'Recent report'],
     ['MMSI',        getIdentity('mmsi')],

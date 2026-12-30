@@ -5,6 +5,14 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Open Waters AIS, and AIS health that notices silence
+
+- [ais.py](poller/pollers/ais.py), [vessel.py](poller/normalizers/vessel.py): anonymous (or token) subscription to the Open Waters v1 stream, off by default (`OPENWATERS_AIS_ENABLED`), run alongside local AIS-catcher sources; AISstream only when neither is configured. Its v0 AISstream-compatible endpoint was not usable: it refuses connections without a token.
+- v1 events carry no ship name, so names come from the static messages; the replay sends position before name, so a newly learnt name republishes the last position. An older position never replaces a newer one, and positions over 15 minutes old are shown but not written to history.
+- Health: one report for all sources, error when a source is down or no ship position arrived for 15 minutes. AISstream failures used to be logged only.
+- [VesselOverview.tsx](frontend/src/components/panels/entity/VesselOverview.tsx): "Data credit" row with the attribution each Open Waters event supplies.
+- **Open**: a quiet harbour with little traffic can trip the 15-minute limit (the same window the Health overview already used for ships). The service is in beta with no uptime promise.
+
 ## 2026-12-29 — Release 0.9.0
 
 - Moved the AI work (PR 242: request priorities and news sorting; PR 243: garbled dispatch calls) and the `minimatch` update from Unreleased into 0.9.0. PR 243 had been merged into PR 242's branch after that branch reached `main`, so this release branch brings it in.

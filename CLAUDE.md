@@ -183,7 +183,7 @@ REDIS_URL            redis:// connection string
 REGION_LAT/LON       Map center
 BBOX_*               Bounding box for data queries
 ODOT_API_KEY         ODOT TripCheck (traffic)
-AISSTREAM_API_KEY    AISstream.io (vessels, if no local AIS-catcher)
+OPENWATERS_AIS_ENABLED  Open Waters AIS (vessels, no key; alongside a local AIS-catcher)
 AIRNOW_API_KEY       AirNow (AQI)
 NWS_ZONE             NWS observation zone code
 NWS_ALERT_ZONES      Comma-separated NWS alert zone codes
@@ -323,7 +323,7 @@ poller → Redis pub/sub → backend → frontend (via WebSocket /ws)
 
 **Poller cadences:**
 - ADSB: 5s (OpenSky or local Ultrafeeder)
-- AIS: WebSocket stream (AISstream.io or local AIS-catcher)
+- AIS: WebSocket stream (local AIS-catcher and/or Open Waters AIS)
 - Weather: 5 min
 - Alerts / News / Traffic: 60s
 - P25: WebSocket stream (OP25)

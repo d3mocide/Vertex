@@ -228,7 +228,13 @@ class Settings(BaseSettings):
     # whole reasoning trace + the answer — size it accordingly.
     summary_context_max_chars: int = 24000
 
-    # AISstream.io public cloud fallback (used when no local ais sources in DB)
+    # Open Waters AIS: free shared ship positions, no account needed (non-commercial use). Runs alongside local
+    # AIS receivers, and instead of AISstream.
+    openwaters_ais_enabled: bool = False
+    # Optional personal token from openwaters.io, for a larger area and more messages per second.
+    openwaters_ais_token: str = ""
+
+    # AISstream.io public cloud fallback (used when no local ais sources in DB). The service ends 2026-12-31.
     aisstream_api_key: str = ""
 
     # APRS-IS fallback login/filter settings

@@ -49,7 +49,7 @@ Current poller coverage (one async worker per source; the list below groups them
 | Poller | Source |
 |--------|--------|
 | ADS-B | Local BEAST receiver (primary), tar1090 JSON standby, airplanes.live / adsb.fi community feeds, OpenSky gap-filler; aircraft roles from registration and owner data |
-| AIS | Local AIS-catcher WebSocket or AISstream.io cloud fallback |
+| AIS | Local AIS-catcher WebSocket and/or Open Waters AIS; AISstream.io fallback (ends 2026-12-31) |
 | APRS | APRS-IS network |
 | Weather | NWS observations, alerts, METAR/TAF, PIREPs/SIGMETs, NWWS text products, AirNow AQI, Wunderground PWS, NOAA GOES WMS |
 | Traffic and infrastructure | ODOT TripCheck incidents, cameras, flow, freeway corridors, message signs; Oregon ODIN power outages with weather/lightning context |
