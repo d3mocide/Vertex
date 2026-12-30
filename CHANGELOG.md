@@ -11,6 +11,10 @@ These entries describe work pending the next release. Changes in a pull request 
 - Optionally let an AI model double-check how news stories are sorted. Set `NEWS_ENRICHMENT_MODEL` to have each story's topic, local relevance and emergency flag reviewed once; the word rules still apply until a verdict arrives and whenever the model is unavailable. The model can withdraw an emergency flag but can never raise one. The admin pause control covers it.
 - Optionally tell the model server which AI requests are urgent. With `AI_SERVICE_TIERS=true` (LocalAI 5.2 or newer), incident write-ups, requested briefings and checks of news alerts go ahead of scheduled briefings and routine news sorting when the server is busy. Requests already running are not interrupted.
 
+### Security
+
+- Update `minimatch`, a build-time dependency of the frontend, to 11.0.25 to fix a moderate denial-of-service advisory (GHSA-p9q2-3w37-w9wr). It is not part of the shipped app.
+
 ## [0.8.4] - 2026-12-28
 
 ### Added
