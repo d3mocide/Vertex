@@ -495,6 +495,8 @@ class Call:
     # The call reads like a dispatch ("Engine 2, respond to ... cross streets ... working channel ops 37") rather than
     # crew talk that merely mentions an incident word.
     dispatch: bool = False
+    # What a model filled in ("type", "address"; radio_review.py). Empty when the rules decided everything.
+    ai: list[str] = field(default_factory=list)
 
 
 # Wording of a dispatch read-out. Crew talk about an incident ("we're clearing the abdominal pain off Leviton, the structure
@@ -509,6 +511,10 @@ _ADDRESS_WORD = re.compile(r"\b(?:avenue|street|road|lane|drive|boulevard|highwa
 _ACK = re.compile(r"\b(?:show (?:me|us)|recall|en route|put |cancel\w*|clear\w*|available|put me|have me|attached|log back|hold off|marking us)\b")
 
 
+def is_fire_dispatcher(tag: str | None) -> bool:
+    return bool(_FIRE_DISPATCHER.search(tag or ""))
+
+
 def is_dispatch(t: str, tag: str, units: list[str], cross: str | None) -> bool:
     if cross or re.search(r"\bcross streets?\b", t):
         return True
@@ -516,7 +522,7 @@ def is_dispatch(t: str, tag: str, units: list[str], cross: str | None) -> bool:
         return True
     if units and "disp" in (tag or "").lower() and not _ACK.search(t):
         return True         # a dispatcher naming units alongside a nature ("medic 1343 ... gas odor") is a dispatch in any dialect
-    return bool(_FIRE_DISPATCHER.search(tag or "")) and bool(_ADDRESS_WORD.search(t)) and not _ACK.search(t)
+    return is_fire_dispatcher(tag) and bool(_ADDRESS_WORD.search(t)) and not _ACK.search(t)
 
 
 def parse_call(ts: datetime, tgid, tag: str, text: str) -> Call:
@@ -571,6 +577,13 @@ class Incident:
     approx: bool = False
 
     @property
+    def ai(self) -> list[str]:
+        """What rests on a model's reading alone: "type" and/or "address"."""
+        kinds = [c for c in self.calls if c.category == self.category]
+        places = [c for c in self.calls if c.key and c.key == self.key]
+        return [what for what, calls in (("type", kinds), ("address", places)) if calls and all(what in c.ai for c in calls)]
+
+    @property
     def summary_quote(self) -> str:
         # The longest transmission usually carries the full dispatch read-out.
         best = max(self.calls, key=lambda c: (c.severity, len(c.text)))
@@ -613,6 +626,7 @@ class Incident:
             "nature": self.nature,
             "unit_summary": unit_summary(self.units),
             "markers": self.markers,
+            "ai": self.ai,
         }
 
 
@@ -915,10 +929,14 @@ def patient_report_tags(rows) -> set[str]:
     return {t for t, n in seen.items() if n >= _PATIENT_TAG_MIN_CALLS and hits.get(t, 0) / n >= _PATIENT_TAG_SHARE}
 
 
-def extract(rows, hospital_tags: tuple[str, ...] | list[str] = ()) -> list[Incident]:
-    """rows: iterable of (ts, tgid, tag, transcription). Returns ranked incidents."""
+def parse_rows(rows, hospital_tags: tuple[str, ...] | list[str] = ()) -> list[Call]:
+    """rows: iterable of (ts, tgid, tag, transcription). Returns the calls that may describe incidents."""
     rows = list(rows)
     by_content = patient_report_tags(rows)
-    calls = [parse_call(ts, tgid, tag or "", text or "") for ts, tgid, tag, text in rows
+    return [parse_call(ts, tgid, tag or "", text or "") for ts, tgid, tag, text in rows
              if text and len(text) >= 20 and not is_hospital_tag(tag, hospital_tags) and tag not in by_content and not is_training_tag(tag)]
-    return rank(cluster(calls))
+
+
+def extract(rows, hospital_tags: tuple[str, ...] | list[str] = ()) -> list[Incident]:
+    """rows: iterable of (ts, tgid, tag, transcription). Returns ranked incidents."""
+    return rank(cluster(parse_rows(rows, hospital_tags)))

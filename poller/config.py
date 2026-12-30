@@ -179,6 +179,12 @@ class Settings(BaseSettings):
     # (needed for servers or models that reject it).
     news_enrichment_reasoning_effort: str = "none"
     news_enrichment_timeout_s: int = 300
+    # A model's reading of dispatch calls the rules could not make sense of (garbled reason or address). It never
+    # rates a call serious and never hides a serious one. Leave blank to use the rules only. Uses the server and key
+    # of SUMMARY_LLM_API_BASE.
+    radio_review_model: str = ""
+    # "none" turns thinking off; blank = do not send the field.
+    radio_review_reasoning_effort: str = "none"
     # Tell the model server how urgent each AI request is (OpenAI's service_tier field), so background work waits
     # behind time-sensitive work. For LocalAI 5.2 or newer; other servers may reject the field.
     ai_service_tiers: bool = False
