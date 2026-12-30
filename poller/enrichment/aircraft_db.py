@@ -160,10 +160,8 @@ class AircraftDb:
                     oid = owner_ids[owner] = len(owners)
                     owners.append(owner)
                 owner_idx.append(oid)
-                try:
-                    flags.append(int(parts[3].strip() or "0", 16) & 0xFFFF)
-                except ValueError:
-                    flags.append(0)
+                # One digit per flag, the first being military: "10" is military, "0001" is LADD. Not a number.
+                flags.append(sum(1 << i for i, digit in enumerate(parts[3].strip()[:16]) if digit == "1"))
 
         if not in_order:
             icaos, type_idx, offsets, blob, owner_idx, flags = self._sort_dedupe(

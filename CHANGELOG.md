@@ -6,6 +6,10 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+### Fixed
+
+- Mark the right aircraft as military. The aircraft database's flags were misread, so about 29,600 aircraft on the FAA's privacy list (LADD), mostly business jets, were shown as military and about 23,400 military aircraft were not. This affects the military filter on the map.
+
 ## [0.9.1] - 2026-12-29
 
 ### Added
