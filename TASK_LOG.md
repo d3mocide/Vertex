@@ -5,6 +5,11 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Military flag read from the wrong digit
+
+- [aircraft_db.py](poller/enrichment/aircraft_db.py): the tar1090 flags column holds one digit per flag (military, interesting, PIA, LADD) but was parsed as a hexadecimal number, so `0001` (LADD) set the military bit and `10` (military) did not. Counted in the published file: 29,626 rows with `0001`, 23,384 with `10`.
+- The old test used `01` for military, which had fixed the mistake in place; it now uses `10`, and a new test covers each flag.
+
 ## 2026-12-29 — Release 0.9.1
 
 - Moved Open Waters AIS and the AIS silence warning (PR 245) from Unreleased into 0.9.1. No database changes; to use it, set `OPENWATERS_AIS_ENABLED=true` and recreate the poller.
