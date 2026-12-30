@@ -14,6 +14,7 @@ import { Header }            from './components/layout/Header'
 import { MobileNav }         from './components/layout/MobileNav'
 import { SettingsPanel }     from './components/layout/SettingsPanel'
 import { HelpPanel }         from './components/panels/HelpPanel'
+import { AskPanel }          from './components/panels/AskPanel'
 import { Map }               from './components/Map'
 import { MapViewportContext, useSyncMapResize, type MapViewportRect } from './components/mapViewport'
 import { DesktopDashboard }  from './components/panels/DesktopDashboard'
@@ -244,6 +245,7 @@ function Dashboard() {
 
       <SettingsPanel />
       <HelpPanel />
+      <AskPanel />
       <InstallPrompt />
       <DevTools />
     </div>

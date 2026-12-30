@@ -16,7 +16,7 @@ const SECONDARY_TABS: { id: NavTab; label: string; icon: string }[] = [
 ]
 
 export function MobileNav() {
-  const { activeTab, setActiveTab, setSettingsOpen, setHelpOpen } = useCivicPick('activeTab', 'setActiveTab', 'setSettingsOpen', 'setHelpOpen')
+  const { activeTab, setActiveTab, setSettingsOpen, setHelpOpen, askAvailable, setAskOpen } = useCivicPick('activeTab', 'setActiveTab', 'setSettingsOpen', 'setHelpOpen', 'askAvailable', 'setAskOpen')
   const [showMore, setShowMore] = useState(false)
 
   const handleTabClick = (id: NavTab) => {
@@ -44,6 +44,16 @@ export function MobileNav() {
                 <span className="ms text-[20px]">close</span>
               </button>
             </div>
+
+            {askAvailable && (
+              <button
+                onClick={() => { setShowMore(false); setAskOpen(true) }}
+                className="btn-ghost w-full flex items-center justify-center gap-2 py-3 mb-2.5"
+              >
+                <span className="ms text-[20px]" aria-hidden="true">chat</span>
+                Ask Vertex
+              </button>
+            )}
 
             <div className="grid grid-cols-3 gap-2.5">
               {SECONDARY_TABS.map((tab) => (

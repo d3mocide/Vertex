@@ -6,6 +6,14 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+### Added
+
+- Ask Vertex: type a question such as "Any fires near home today?" and an AI model answers it from Vertex's own data: dispatch incidents, radio transcripts, aircraft and ships (now and over the last week), weather, roads, outages, wildfires and news. It shows what it checked and how far it looked. It can only read, never change anything, and questions go ahead of background AI work when `AI_SERVICE_TIERS` is on. Off until `ASK_MODEL` is set.
+
+### Upgrade notes
+
+- To turn on Ask Vertex, set `ASK_MODEL` to your model's name and recreate the backend. It needs sign-in (`AUTH_ENABLED=true`), `SUMMARY_LLM_API_BASE` and a model that supports tool calls. Every signed-in user can use it. The data looked up for an answer is sent to that model server, so with a cloud provider it leaves your network; mesh messages and hospital radio channels are never included. There are no database changes.
+
 ## [0.9.1] - 2026-12-29
 
 ### Added

@@ -184,6 +184,16 @@ Optional extras on the same model server:
 | `NEWS_ENRICHMENT_REASONING_EFFORT` | Default `none` turns thinking off; leave blank for servers that reject the field |
 | `RADIO_REVIEW_MODEL` | Model that reads dispatch calls the rules could not make sense of; blank uses the rules only |
 | `AI_SERVICE_TIERS` | `true` tells the server which requests are urgent (LocalAI 5.2 or newer) |
+| `ASK_MODEL` | Model that answers questions in Ask Vertex; blank hides it |
+| `ASK_REASONING_EFFORT` | Default `none` turns thinking off; leave blank for servers that reject the field |
+| `ASK_TIMEOUT_S` | Longest wait for one reply from the model (default `120`); an answer takes two or three |
+
+Ask Vertex needs `AUTH_ENABLED=true` and a model that supports tool calls, with
+room for about 20,000 tokens per request. It can only read data. Every signed-in
+user can use it, viewers included. It looks up incidents, radio transcripts,
+aircraft, ships, weather, roads and news, and sends what it finds to
+`SUMMARY_LLM_API_BASE`: with a cloud provider, that data leaves your network.
+Mesh messages and hospital radio channels are never included.
 
 Reasoning ("thinking") models emit an internal reasoning trace before their
 final answer and can exhaust `SUMMARY_LLM_MAX_TOKENS` on that trace alone,

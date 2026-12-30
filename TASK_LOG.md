@@ -5,6 +5,16 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Ask Vertex
+
+- [ask.py](backend/ask.py), [ask_tools.py](backend/ask_tools.py), [routers/ask.py](backend/routers/ask.py): a question is answered by a model that calls ten read-only lookups (at most 5 rounds of 4, 40,000 characters together), streamed as server-sent events. `ASK_MODEL`, off by default; follows the admin AI pause; needs sign-in.
+- The lookups do the sums, because the model got them wrong in testing: totals, ages, distances, the closest match outside the radius, what period was not covered, "usual level not known", and no "active" for incidents silent for an hour. SQL runs in a read-only transaction with an 8 s limit. Mesh messages and patient radio reports are left out.
+- [auth_middleware.py](backend/auth_middleware.py): `POST /api/v1/ask` is the one POST open to viewers (the question travels in the body, nothing is changed); the CSRF check still applies.
+- A keep-alive every 15 s, since nginx drops a connection silent for 60 s and a busy model can take longer.
+- [AskPanel.tsx](frontend/src/components/panels/AskPanel.tsx): drawer opened from the header, or More on a phone. The lookup line shows the radius and the closest match, as the model does not always repeat them.
+- Checked with Gemma 4 26B on about 50 questions over a week of recorded data: usually 3 to 18 s each; an instruction planted in a news story was ignored.
+- **Open**: ship questions were only tested without live ships; a street or city can only be placed on the map with a geocoder, otherwise it is matched as text.
+
 ## 2026-12-29 — Release 0.9.1
 
 - Moved Open Waters AIS and the AIS silence warning (PR 245) from Unreleased into 0.9.1. No database changes; to use it, set `OPENWATERS_AIS_ENABLED=true` and recreate the poller.
