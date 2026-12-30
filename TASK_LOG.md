@@ -5,6 +5,10 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-29 — Release 0.9.0
+
+- Moved the AI work (PR 242: request priorities and news sorting; PR 243: garbled dispatch calls) and the `minimatch` update from Unreleased into 0.9.0. PR 243 had been merged into PR 242's branch after that branch reached `main`, so this release branch brings it in.
+
 ## 2026-12-29 — AI reading of garbled dispatch calls
 
 - [radio_review.py](poller/radio_review.py), [radio_review_poller.py](poller/pollers/radio_review_poller.py): dispatch calls with no recognised reason, and serious ones with no address, are queued through Redis for the model (`RADIO_REVIEW_MODEL`, off by default). Verdicts are applied to the parsed calls before clustering, so incident grouping is unchanged.

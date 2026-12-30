@@ -6,6 +6,8 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 
 - Optionally let an AI model double-check how news stories are sorted. Set `NEWS_ENRICHMENT_MODEL` to have each story's topic, local relevance and emergency flag reviewed once; the word rules still apply until a verdict arrives and whenever the model is unavailable. The model can withdraw an emergency flag but can never raise one. The admin pause control covers it.
@@ -15,6 +17,10 @@ These entries describe work pending the next release. Changes in a pull request 
 ### Security
 
 - Update `minimatch`, a build-time dependency of the frontend, to 11.0.25 to fix a moderate denial-of-service advisory (GHSA-p9q2-3w37-w9wr). It is not part of the shipped app.
+
+### Upgrade notes
+
+- The new AI features are off until configured in `.env`, and need `SUMMARY_LLM_API_BASE` (already set if AI briefings work). To turn on all three, set `NEWS_ENRICHMENT_MODEL` and `RADIO_REVIEW_MODEL` to your model's name and, on LocalAI 5.2 or newer, `AI_SERVICE_TIERS=true`; then recreate the poller. There are no database changes.
 
 ## [0.8.4] - 2026-12-28
 
