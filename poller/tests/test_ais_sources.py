@@ -45,7 +45,7 @@ def test_position_takes_its_name_and_type_from_static_messages():
     e = vessel.normalize_openwaters(_event())
     assert e["entity_id"] == "vessel:367000001" and e["source"] == "openwaters"
     assert e["display_name"] == "TEST SHIP" and e["identity"]["ship_type_code"] == 70
-    assert e["identity"]["attribution"].startswith("Open Waters AIS")
+    assert e["identity"]["data_credit"].startswith("Open Waters AIS")
     assert e["identity"]["true_heading"] is None and not e["position_stale"]
 
 

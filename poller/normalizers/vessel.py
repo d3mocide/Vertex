@@ -167,7 +167,7 @@ def normalize_openwaters(event: dict) -> Optional[dict]:
                      "time_utc": event.get("time") or ""},
     }, source="openwaters")
     if entity and event.get("attribution"):
-        entity["identity"]["attribution"] = safe_stripped(event["attribution"])
+        entity["identity"]["data_credit"] = safe_stripped(event["attribution"])
     return entity
 
 
