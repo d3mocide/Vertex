@@ -11,8 +11,9 @@ News ranking — turns raw RSS items into ranked local stories.
 * `emergency` (what may raise a story to a priority event) needs a Safety or
   Weather topic, local relevance >= 2, a critical whole word, and no sports.
 
-The local model can later override topic / relevance / summary / emergency
-per story (news enrichment); these rules are the fallback.
+A model can review topic and relevance per story and withdraw an emergency
+(news_enrichment.py, applied by `apply_verdicts`); these rules are the
+fallback.
 """
 from __future__ import annotations
 
@@ -155,15 +156,36 @@ def stories(items: list[dict], now: datetime, similarity: float = 0.6) -> list[d
         out.append(story)
     for s in out:
         del s["_words"]
-        age_h = ((now - ts).total_seconds() / 3600) if (ts := parse_published(s["published"])) else 48
-        # Local first; within a level, safety beats sports, fresh beats stale.
-        # City press releases are local but mostly routine (surveys, class
-        # registration): below real news unless about safety, weather or roads.
-        routine = (s["source"].lower() in HOME_SOURCES
-                   and s["topic"] not in ("Safety", "Weather", "Transportation"))
-        s["score"] = round(s["local"] * 10 + (6 if s["emergency"] else 0)
-                           + {"Safety": 3, "Weather": 3, "Transportation": 2, "Government": 2}.get(s["topic"], 0)
-                           + (len(s["sources"]) - 1) * 2 - min(age_h, 48) / 6 - (12 if routine else 0)
-                           # City feeds keep weeks-old posts: past a week, below current news.
-                           - (40 if age_h > 7 * 24 else 0), 2)
+        s["score"] = _score(s, now)
     return sorted(out, key=lambda s: s["score"], reverse=True)
+
+
+def _score(s: dict, now: datetime) -> float:
+    age_h = ((now - ts).total_seconds() / 3600) if (ts := parse_published(s["published"])) else 48
+    # Local first; within a level, safety beats sports, fresh beats stale.
+    # City press releases are local but mostly routine (surveys, class
+    # registration): below real news unless about safety, weather or roads.
+    routine = s["source"].lower() in HOME_SOURCES and s["topic"] not in ("Safety", "Weather", "Transportation")
+    return round(s["local"] * 10 + (6 if s["emergency"] else 0)
+                 + {"Safety": 3, "Weather": 3, "Transportation": 2, "Government": 2}.get(s["topic"], 0)
+                 + (len(s["sources"]) - 1) * 2 - min(age_h, 48) / 6 - (12 if routine else 0)
+                 # City feeds keep weeks-old posts: past a week, below current news.
+                 - (40 if age_h > 7 * 24 else 0), 2)
+
+
+def apply_verdicts(ranked: list[dict], verdicts: dict[str, dict], now: datetime) -> list[dict]:
+    """Stories re-sorted with a model's verdicts by story id ({topic, local, emergency}); the rest keep the rules'."""
+    for s in ranked:
+        v = verdicts.get(s["id"])
+        if not v:
+            continue
+        local = 3 if s["source"].lower() in HOME_SOURCES else v["local"]
+        # Models claim "home area" for stories that name no place at all.
+        if local == 3 and local_of(f"{s['title']} {s['summary']}", s["source"]) != 3:
+            local = s["local"]
+        s["topic"] = v["topic"]
+        s["local"] = min(1, local) if v["topic"] in ("Sports", "Community", "Obituaries") else local
+        # A model may call off an alert, never start one.
+        s["emergency"] = s["emergency"] and v["emergency"]
+        s["score"] = _score(s, now)
+    return sorted(ranked, key=lambda s: s["score"], reverse=True)

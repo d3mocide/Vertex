@@ -85,6 +85,7 @@ Vertex merges multiple civic awareness feeds:
 - GDACS disaster alerts
 - system event history
 - AI-generated situation summaries when `SUMMARY_LLM_MODEL` is configured
+- AI-checked news sorting when `NEWS_ENRICHMENT_MODEL` is configured
 
 ## Radio and Audio
 
