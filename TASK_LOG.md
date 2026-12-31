@@ -5,6 +5,11 @@ Format: `## YYYY-MM-DD — <summary>` with bullet points for details.
 
 ---
 
+## 2026-12-31 — Frontend `glob` advisory
+
+- `glob` override in `frontend/package.json` 14.0.6 -> 15.0.14 (GHSA-w4g8-mp59-hhc3; no fix in 14.x), which blocked the audit check on the 0.10.0 release commit. Its one user, `workbox-build`, only calls `globSync` with options that did not change. The build caches the same 7 files with the same hashes; `npm audit` reports 0.
+- The lockfile holds `minimatch` 11.0.26, `path-scurry` 4.1.5 and `@isaacs/nonrecursive-glob-match` 1.1.14, not the newest: a release of the last one was an hour old.
+
 ## 2026-12-30 — Release 0.10.0
 
 - Moved Ask Vertex (PR 248) and the military flag fix (PR 247) from Unreleased into 0.10.0. No database changes; to use Ask Vertex, set `ASK_MODEL` and recreate the backend.
