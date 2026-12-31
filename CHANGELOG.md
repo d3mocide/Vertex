@@ -6,7 +6,7 @@ Changes are collected under **Unreleased** as pull requests merge into `main`. A
 
 These entries describe work pending the next release. Changes in a pull request are included only if that pull request merges before the release.
 
-## [0.10.0] - 2026-12-30
+## [0.10.0] - 2026-12-31
 
 ### Added
 
@@ -15,6 +15,10 @@ These entries describe work pending the next release. Changes in a pull request 
 ### Fixed
 
 - Mark the right aircraft as military. The aircraft database's flags were misread, so about 29,600 aircraft on the FAA's privacy list (LADD), mostly business jets, were shown as military and about 23,400 military aircraft were not. This affects the military filter on the map.
+
+### Security
+
+- Update `glob`, a build-time dependency of the frontend, to 15.0.14 to fix an advisory about ignored folders being read (GHSA-w4g8-mp59-hhc3). It is not part of the shipped app.
 
 ### Upgrade notes
 
